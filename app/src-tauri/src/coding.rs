@@ -56,7 +56,7 @@ use tauri::{AppHandle, Manager};
 pub struct CodingState {
     pub server: tokio::sync::Mutex<Option<crate::opencode::Server>>,
     /// cartelle di cui stiamo già seguendo gli eventi
-    pub following: std::sync::Mutex<HashSet<String>>,
+    pub following: std::sync::Mutex<HashMap<String, tauri::async_runtime::JoinHandle<()>>>,
 }
 
 fn coding_settings(app: &AppHandle) -> crate::settings::Coding {
@@ -93,7 +93,8 @@ pub async fn coding_start(app: AppHandle) -> Result<(), String> {
         }
     }
     *g = None; // il Drop chiude il processo precedente
-    st.following.lock().unwrap().clear();
+    // i flussi eventi del processo vecchio si fermano qui: finendo da soli toglierebbero quelli nuovi dall'elenco
+    st.following.lock().unwrap().drain().for_each(|(_, h)| h.abort());
     let r = crate::opencode::start(&app, &c).await;
     match r {
         Ok(s) => {
@@ -121,7 +122,7 @@ pub fn stop_now(app: &AppHandle) {
 /* ---------------- API di OpenCode ---------------- */
 
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use tauri::Emitter;
 
 pub fn valid_reply(reply: &str) -> Result<(), String> {
@@ -200,16 +201,10 @@ impl Api {
                 if r.status().is_success() {
                     retries = 0;
                     let mut stream = r.bytes_stream();
-                    let mut buf = String::new();
+                    let mut buf = Vec::new();
                     while let Some(Ok(chunk)) = stream.next().await {
-                        buf.push_str(&String::from_utf8_lossy(&chunk));
-                        while let Some(pos) = buf.find("\n\n") {
-                            let frame: String = buf.drain(..pos + 2).collect();
-                            let data: String = frame.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim_start).collect();
-                            if let Ok(ev) = serde_json::from_str::<Value>(&data) {
-                                emit(ev);
-                            }
-                        }
+                        buf.extend_from_slice(&chunk);
+                        drain_frames(&mut buf).into_iter().for_each(&emit);
                     }
                 }
             }
@@ -221,6 +216,20 @@ impl Api {
             tokio::time::sleep(Duration::from_millis(800 * retries)).await;
         }
     }
+}
+
+/// toglie da `buf` le cornici SSE complete e le restituisce; il resto (anche un carattere a metà) aspetta il pezzo dopo
+fn drain_frames(buf: &mut Vec<u8>) -> Vec<Value> {
+    let mut out = Vec::new();
+    while let Some(pos) = buf.windows(2).position(|w| w == b"\n\n") {
+        let frame: Vec<u8> = buf.drain(..pos + 2).collect();
+        let text = String::from_utf8_lossy(&frame);
+        let data: String = text.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim_start).collect();
+        if let Ok(ev) = serde_json::from_str::<Value>(&data) {
+            out.push(ev);
+        }
+    }
+    out
 }
 
 fn same_dir(a: &str, b: &str) -> bool {
@@ -279,15 +288,14 @@ pub async fn coding_reply(app: AppHandle, dir: String, request_id: String, reply
 #[tauri::command]
 pub async fn coding_follow(app: AppHandle, dir: String) -> Result<(), String> {
     let api = api(&app).await?;
-    {
-        let st = app.state::<CodingState>();
-        let mut f = st.following.lock().unwrap();
-        if !f.insert(dir.clone()) {
-            return Ok(());
-        }
+    let st = app.state::<CodingState>();
+    let mut f = st.following.lock().unwrap();
+    if f.contains_key(&dir) {
+        return Ok(());
     }
     let handle = app.clone();
-    tauri::async_runtime::spawn(async move {
+    let key = dir.clone();
+    let task = tauri::async_runtime::spawn(async move {
         let d = dir.clone();
         let h = handle.clone();
         api.follow(dir.clone(), move |ev| {
@@ -296,6 +304,7 @@ pub async fn coding_follow(app: AppHandle, dir: String) -> Result<(), String> {
         .await;
         handle.state::<CodingState>().following.lock().unwrap().remove(&dir);
     });
+    f.insert(key, task);
     Ok(())
 }
 
@@ -429,6 +438,21 @@ mod tests {
         assert!(list.as_array().unwrap().iter().any(|x| x["id"] == id.as_str()));
         let diff = api.diff(dir, &id).await.unwrap();
         assert_eq!(diff, serde_json::json!([]));
+    }
+
+    #[test]
+    fn sse_frames_survive_split_chunks() {
+        // "è" sono due byte: se il pezzo si spezza in mezzo, il testo non deve rovinarsi
+        let all = "data: {\"type\":\"message.part.delta\",\"properties\":{\"delta\":\"perché\"}}\n\ndata: {\"type\":\"session.idle\",\"properties\":{}}\n\n".as_bytes();
+        let cut = all.iter().position(|&b| b == 0xC3).unwrap() + 1;
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&all[..cut]);
+        assert!(drain_frames(&mut buf).is_empty());
+        buf.extend_from_slice(&all[cut..]);
+        let ev = drain_frames(&mut buf);
+        assert_eq!(ev.len(), 2);
+        assert_eq!(ev[0]["properties"]["delta"], "perché");
+        assert!(buf.is_empty());
     }
 
     #[test]
