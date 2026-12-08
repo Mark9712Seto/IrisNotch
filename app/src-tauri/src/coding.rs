@@ -86,6 +86,12 @@ pub async fn coding_start(app: AppHandle) -> Result<(), String> {
     }
     let st = app.state::<CodingState>();
     let mut g = st.server.lock().await;
+    if let Some(s) = g.as_mut() {
+        let alive = s.alive();
+        if !crate::opencode::needs_restart(&s.coding, &c, alive) {
+            return Ok(());
+        }
+    }
     *g = None; // il Drop chiude il processo precedente
     st.following.lock().unwrap().clear();
     let r = crate::opencode::start(&app, &c).await;

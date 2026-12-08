@@ -68,7 +68,20 @@ pub fn config_json(c: &Coding) -> Value {
 pub struct Server {
     pub base: String,
     pub password: String,
+    /// le impostazioni con cui è partito: se non cambiano, non serve riavviarlo
+    pub coding: Coding,
     child: Child,
+}
+
+impl Server {
+    pub fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+}
+
+/// riavviare ferma il lavoro in corso: solo se il processo è morto o è cambiato ciò che finisce nella sua configurazione
+pub fn needs_restart(running: &Coding, wanted: &Coding, alive: bool) -> bool {
+    !alive || running.llama_url != wanted.llama_url || running.model != wanted.model
 }
 
 impl Drop for Server {
@@ -119,7 +132,7 @@ pub async fn start_with(bin: &Path, dir: &Path, c: &Coding) -> Result<Server, St
         .stderr(log);
     hide_console(&mut cmd);
     let child = cmd.spawn().map_err(|e| format!("{}: {e}", t("Non riesco ad avviare OpenCode", "Can't start OpenCode")))?;
-    let mut server = Server { base: format!("http://127.0.0.1:{port}"), password, child };
+    let mut server = Server { base: format!("http://127.0.0.1:{port}"), password, coding: c.clone(), child };
     let http = reqwest::Client::builder().timeout(Duration::from_secs(2)).build().map_err(|e| e.to_string())?;
     let t0 = Instant::now();
     while t0.elapsed() < Duration::from_secs(15) {
@@ -149,6 +162,18 @@ mod tests {
         assert_eq!(v["model"], "iris/brain");
         assert_eq!(v["permission"]["bash"], "ask");
         assert_eq!(v["permission"]["edit"], "allow");
+    }
+
+    #[test]
+    fn restart_only_when_needed() {
+        let c = Coding::default();
+        assert!(!needs_restart(&c, &c, true));
+        assert!(needs_restart(&c, &c, false)); // processo morto
+        let other = Coding { model: "worker".into(), ..Coding::default() };
+        assert!(needs_restart(&c, &other, true));
+        // aggiungere un progetto non deve fermare il lavoro in corso
+        let more = Coding { projects: vec![crate::settings::Project { name: "x".into(), path: "/x".into() }], ..Coding::default() };
+        assert!(!needs_restart(&c, &more, true));
     }
 
     #[tokio::test]
