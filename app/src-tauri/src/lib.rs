@@ -1,6 +1,7 @@
 //! Isola di Iris: finestra sempre in cima, senza bordi, trasparente, centrata sul bordo alto dello schermo.
 //! L'interfaccia (app/ui) chiama i comandi qui sotto; gli eventi tornano con `emit`.
 
+mod coding;
 mod hermes;
 mod log;
 mod settings;
