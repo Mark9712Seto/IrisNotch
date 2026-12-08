@@ -4,6 +4,7 @@
 mod coding;
 mod hermes;
 mod log;
+mod opencode;
 mod settings;
 mod tts;
 mod tts_local;
@@ -654,6 +655,7 @@ pub fn run() {
             let s = settings::load(app.handle());
             log::write(app.handle(), "info", &format!("avvio di Iris Notch {}", app.package_info().version));
             app.manage(tts_local::LocalTts::new());
+            app.manage(coding::CodingState::default());
             app.manage(AppState { settings: Mutex::new(s), recorder: Mutex::new(None), shortcuts: Mutex::new((None, None)), voice_keys: Mutex::new(None) });
             register_shortcuts(app.handle());
 
@@ -738,7 +740,11 @@ pub fn run() {
             open_logs,
             open_link,
             app_info,
-            save_island
+            save_island,
+            coding::opencode_status,
+            coding::opencode_install,
+            coding::coding_start,
+            coding::coding_stop
         ])
         .build(tauri::generate_context!())
         .expect("errore all'avvio di Iris")
@@ -746,6 +752,7 @@ pub fn run() {
             // all'uscita si spegne anche il motore vocale locale
             if let tauri::RunEvent::Exit = ev {
                 tts_local::stop(app);
+                coding::stop_now(app);
             }
         });
 }

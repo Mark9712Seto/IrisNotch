@@ -118,12 +118,21 @@ pub fn voices(app: &AppHandle) -> Value {
 }
 
 fn progress(app: &AppHandle, frac: Option<f64>, msg: &str) {
-    let _ = app.emit("tts-install", json!({ "frac": frac, "msg": msg }));
+    progress_on(app, "tts-install", frac, msg);
+}
+
+pub(crate) fn progress_on(app: &AppHandle, event: &str, frac: Option<f64>, msg: &str) {
+    let _ = app.emit(event, json!({ "frac": frac, "msg": msg }));
 }
 
 /* ---------------- installazione ---------------- */
 
 async fn download(app: &AppHandle, url: &str, label: &str) -> Result<Vec<u8>, String> {
+    download_on(app, "tts-install", url, label).await
+}
+
+/// scarica tutto in memoria, mandando l'avanzamento sull'evento `event`
+pub(crate) async fn download_on(app: &AppHandle, event: &str, url: &str, label: &str) -> Result<Vec<u8>, String> {
     use futures_util::StreamExt;
     let r = reqwest::get(url).await.map_err(|e| format!("{} ({label}): {e}", crate::settings::t("Download non riuscito", "Download failed")))?;
     if !r.status().is_success() {
@@ -139,7 +148,7 @@ async fn download(app: &AppHandle, url: &str, label: &str) -> Result<Vec<u8>, St
         if last.elapsed() > Duration::from_millis(200) {
             last = Instant::now();
             let f = if total > 0 { Some(data.len() as f64 / total as f64) } else { None };
-            progress(app, f, &format!("{} {label}… {} MB", crate::settings::t("Scarico", "Downloading"), data.len() / 1_048_576));
+            progress_on(app, event, f, &format!("{} {label}… {} MB", crate::settings::t("Scarico", "Downloading"), data.len() / 1_048_576));
         }
     }
     Ok(data)

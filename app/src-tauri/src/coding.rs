@@ -47,6 +47,68 @@ pub async fn check_folder(path: &str) -> FolderCheck {
     }
 }
 
+/* ---------------- processo OpenCode e comandi ---------------- */
+
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+
+#[derive(Default)]
+pub struct CodingState {
+    pub server: tokio::sync::Mutex<Option<crate::opencode::Server>>,
+}
+
+fn coding_settings(app: &AppHandle) -> crate::settings::Coding {
+    app.state::<crate::AppState>().settings.lock().unwrap().coding.clone()
+}
+
+#[tauri::command]
+pub fn opencode_status(app: AppHandle) -> Value {
+    crate::opencode::status(&app)
+}
+
+#[tauri::command]
+pub async fn opencode_install(app: AppHandle) -> Result<(), String> {
+    let r = crate::opencode::install(&app).await;
+    if let Err(e) = &r {
+        crate::log::write(&app, "errore", &format!("installazione OpenCode: {e}"));
+    }
+    r
+}
+
+/// avvia (o riavvia, se le impostazioni sono cambiate) il server OpenCode
+#[tauri::command]
+pub async fn coding_start(app: AppHandle) -> Result<(), String> {
+    let c = coding_settings(&app);
+    if !c.enabled {
+        return Err(t("La sezione Coding è spenta", "The Coding section is off"));
+    }
+    let st = app.state::<CodingState>();
+    let mut g = st.server.lock().await;
+    *g = None; // il Drop chiude il processo precedente
+    let r = crate::opencode::start(&app, &c).await;
+    match r {
+        Ok(s) => {
+            *g = Some(s);
+            Ok(())
+        }
+        Err(e) => {
+            crate::log::write(&app, "errore", &format!("avvio OpenCode: {e}"));
+            Err(e)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn coding_stop(app: AppHandle) {
+    *app.state::<CodingState>().server.lock().await = None;
+}
+
+pub fn stop_now(app: &AppHandle) {
+    if let Ok(mut g) = app.state::<CodingState>().server.try_lock() {
+        *g = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
