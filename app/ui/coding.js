@@ -1,0 +1,340 @@
+/* Sezione Coding: progetti (cartelle), sessioni e chat con OpenCode, permessi e diff.
+   La stessa interfaccia vive in due posti: compatta dentro l'isola e completa nella finestra "coding".
+   Tutto il testo che arriva dal modello entra come textContent, mai come HTML. */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const T = (s, v) => (Iris.i18n ? Iris.i18n.T(s, v) : s);
+  const B = () => Iris.backend;
+
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const icon = (name) => { const i = el("i"); i.dataset.i = name; return i; };
+  const paint = () => Iris.paintIcons && Iris.paintIcons(root);
+  const sessionOf = (ev) => { const p = ev.properties || {}; return p.sessionID || (p.info && p.info.sessionID) || (p.part && p.part.sessionID) || null; };
+
+  let root = null, layout = "compact", settings = null, attentionCb = () => {};
+  const st = {
+    project: null, // {name, path}
+    folder: null, // esito del controllo cartella
+    sessions: [],
+    session: null, // id
+    allowAll: false, // "Consenti tutto": solo per la sessione aperta, mai salvato
+    busy: false,
+    msgs: new Map(), // messageID -> {role, parts: Map(partID -> part)}
+    order: [],
+    permission: null, // richiesta in attesa per la sessione aperta
+    diff: [],
+    error: null,
+    installing: null,
+    ready: false,
+  };
+  const ui = {};
+
+  /* ---------- avvio ---------- */
+
+  async function mount(r, opts) {
+    root = r; layout = (opts && opts.layout) || "compact";
+    root.classList.add("cod", "cod-" + layout);
+    build();
+    B().onCodingEvent(onEvent);
+    B().onOpencodeInstall((p) => { st.installing = p; renderBanner(); });
+    await reload();
+  }
+
+  async function reload() {
+    settings = await B().getSettings();
+    const c = settings.coding || {};
+    renderProjects();
+    if (!c.enabled) return;
+    const status = await B().codingStatus();
+    if (!status.installed) { st.error = { kind: "install", msg: T("Per usare il Coding serve OpenCode (circa 80 MB).") }; renderBanner(); return; }
+    try { await B().codingStart(); st.ready = true; st.error = null; }
+    catch (e) { st.error = { kind: "retry", msg: T("OpenCode non è partito: {e}", { e }) }; }
+    renderBanner();
+    const first = st.project || (c.projects || [])[0];
+    if (st.ready && first) await openProject(first);
+  }
+
+  async function install() {
+    st.installing = { msg: T("Scarico OpenCode…"), frac: 0 }; renderBanner();
+    try { await B().codingInstall(); st.installing = null; await reload(); }
+    catch (e) { st.installing = null; st.error = { kind: "install", msg: String(e) }; renderBanner(); }
+  }
+
+  /* ---------- progetti e sessioni ---------- */
+
+  async function openProject(p) {
+    st.project = p; st.session = null; clearChat(); renderProjects();
+    st.folder = await B().codingCheckFolder(p.path);
+    renderBanner();
+    if (!st.folder.ok || !st.ready) return;
+    try {
+      await B().codingFollow(p.path);
+      st.sessions = await B().codingSessions(p.path);
+      renderSessions();
+      if (st.sessions[0]) await openSession(st.sessions[0].id);
+    } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
+  }
+
+  async function addProject() {
+    const path = (ui.addPath.value || "").trim();
+    if (!path) return;
+    const name = path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+    const c = settings.coding;
+    if (!c.projects.some((x) => x.path === path)) c.projects.push({ name, path });
+    await B().saveSettings(settings, {});
+    ui.addPath.value = ""; ui.addRow.hidden = true;
+    await openProject({ name, path });
+  }
+
+  async function openSession(id) {
+    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode();
+    const list = await B().codingMessages(st.project.path, id);
+    (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
+    renderChat();
+    await refreshDiff();
+  }
+
+  async function newSession() {
+    if (!st.project) return;
+    const s = await B().codingCreate(st.project.path, T("Nuova sessione"));
+    st.sessions.unshift(s); await openSession(s.id);
+  }
+
+  /* ---------- eventi ---------- */
+
+  function onEvent({ dir, event: ev }) {
+    const sid = sessionOf(ev);
+    if (ev.type === "iris.disconnected") { st.error = { kind: "retry", msg: T("Connessione con OpenCode persa") }; renderBanner(); return; }
+    if (!st.project || dir !== st.project.path) {
+      if (ev.type === "permission.asked") attentionCb(true); // un altro progetto aspetta te
+      return;
+    }
+    if (sid !== st.session) return;
+    const p = ev.properties || {};
+    switch (ev.type) {
+      case "message.updated": addMsg(p.info); renderChat(); break;
+      case "message.part.updated": setPart(p.part); renderChat(); break;
+      case "message.part.delta": appendDelta(p); renderChat(); break;
+      case "permission.asked":
+        if (st.allowAll) { B().codingReply(dir, p.id, "once").catch(showErr); break; }
+        st.permission = p; renderPermission(); attentionCb(true); break;
+      case "permission.replied":
+        if (st.permission && st.permission.id === (p.requestID || p.permissionID || p.id)) { st.permission = null; renderPermission(); attentionCb(false); }
+        break;
+      case "session.status": setBusy(!!(p.status && p.status.type === "busy")); break;
+      case "session.idle": setBusy(false); refreshDiff(); break;
+      case "session.diff": st.diff = p.diff || st.diff; renderDiff(); break;
+      case "session.error": showErr((p.error && (p.error.data && p.error.data.message || p.error.name)) || T("Errore")); setBusy(false); break;
+    }
+  }
+
+  function addMsg(info) {
+    if (!info || !info.id) return;
+    if (!st.msgs.has(info.id)) { st.msgs.set(info.id, { role: info.role, parts: new Map() }); st.order.push(info.id); }
+    else st.msgs.get(info.id).role = info.role || st.msgs.get(info.id).role;
+  }
+  function setPart(part) {
+    if (!part || !part.messageID) return;
+    if (!st.msgs.has(part.messageID)) addMsg({ id: part.messageID, role: "assistant" });
+    st.msgs.get(part.messageID).parts.set(part.id, part);
+  }
+  function appendDelta(p) {
+    const m = st.msgs.get(p.messageID); if (!m) return;
+    const part = m.parts.get(p.partID) || { id: p.partID, messageID: p.messageID, type: "text", text: "" };
+    if ((p.field || "text") === "text") part.text = (part.text || "") + (p.delta || "");
+    m.parts.set(p.partID, part);
+  }
+  function clearChat() { st.msgs.clear(); st.order = []; st.permission = null; st.diff = []; renderChat(); renderPermission(); renderDiff(); }
+
+  async function refreshDiff() {
+    if (!st.project || !st.session) return;
+    try { st.diff = (await B().codingDiff(st.project.path, st.session)) || []; } catch (e) { st.diff = []; }
+    renderDiff();
+  }
+
+  function setBusy(b) { st.busy = b; ui.send.hidden = b; ui.stop.hidden = !b; Iris.coding.busy = b; }
+  function showErr(e) { st.error = { kind: "info", msg: String(e) }; renderBanner(); }
+
+  /* ---------- azioni ---------- */
+
+  async function send() {
+    const text = ui.input.value.trim();
+    if (!text || !st.project) return;
+    if (!st.session) await newSession();
+    ui.input.value = "";
+    setBusy(true);
+    try { await B().codingSend(st.project.path, st.session, text); }
+    catch (e) { setBusy(false); showErr(e); }
+  }
+
+  async function answer(reply) {
+    const p = st.permission; if (!p) return;
+    st.permission = null; renderPermission(); attentionCb(false);
+    await B().codingReply(st.project.path, p.id, reply).catch(showErr);
+  }
+
+  let recording = false;
+  async function mic(down) {
+    if (down && !recording) { recording = true; ui.mic.classList.add("on"); B().startRecording().catch((e) => { recording = false; ui.mic.classList.remove("on"); showErr(e); }); }
+    if (!down && recording) {
+      recording = false; ui.mic.classList.remove("on");
+      try { const r = await B().stopRecording(); if (r && r.text) ui.input.value = (ui.input.value ? ui.input.value + " " : "") + r.text.trim(); ui.input.focus(); }
+      catch (e) { showErr(e); }
+    }
+  }
+
+  /* ---------- disegno ---------- */
+
+  function build() {
+    root.textContent = "";
+    const side = el("div", "cod-side");
+    side.append(el("div", "cod-lbl", T("Progetti")));
+    ui.projects = el("div", "cod-list"); side.append(ui.projects);
+    const add = el("button", "cod-add", "+ " + T("Aggiungi cartella"));
+    ui.addRow = el("div", "cod-addrow"); ui.addRow.hidden = true;
+    ui.addPath = el("input"); ui.addPath.placeholder = T("Incolla il percorso, es. D:\\Progetti\\app");
+    const ok = el("button", "btn sm ok", T("Aggiungi"));
+    ui.addRow.append(ui.addPath, ok);
+    add.onclick = () => { ui.addRow.hidden = !ui.addRow.hidden; ui.addPath.focus(); };
+    ok.onclick = addProject; ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); };
+    side.append(add, ui.addRow, el("div", "cod-lbl", T("Sessioni")));
+    ui.sessions = el("div", "cod-list"); side.append(ui.sessions);
+    const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; side.append(ns);
+
+    const main = el("div", "cod-main");
+    ui.banner = el("div", "cod-banner"); ui.banner.hidden = true;
+    ui.chat = el("div", "chat cod-chat");
+    ui.perm = el("div", "card approval cod-perm");
+    ui.diff = el("div", "cod-diff");
+    const comp = el("div", "composer cod-comp");
+    ui.mode = el("select", "cod-mode"); ui.mode.title = T("Permessi di questa sessione");
+    [["ask", T("Chiedi prima")], ["all", T("Consenti tutto")]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; ui.mode.append(o); });
+    ui.mode.onchange = () => { st.allowAll = ui.mode.value === "all"; if (st.allowAll && st.permission) answer("once"); };
+    ui.input = el("textarea"); ui.input.rows = 1; ui.input.placeholder = T("Scrivi cosa deve fare nel progetto…");
+    ui.input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+    ui.mic = el("button", "ic mic"); ui.mic.title = T("Premi e parla"); ui.mic.append(icon("mic"));
+    ui.mic.onpointerdown = () => mic(true); ui.mic.onpointerup = () => mic(false); ui.mic.onpointerleave = () => mic(false);
+    ui.send = el("button", "ic send"); ui.send.title = T("Invia"); ui.send.append(icon("send")); ui.send.onclick = send;
+    ui.stop = el("button", "ic send"); ui.stop.title = T("Ferma"); ui.stop.append(icon("stop")); ui.stop.hidden = true;
+    ui.stop.onclick = () => B().codingAbort(st.project.path, st.session).catch(showErr);
+    comp.append(ui.mode, ui.input, ui.mic, ui.send, ui.stop);
+
+    if (layout === "window") {
+      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
+      const right = el("div", "cod-right"); right.append(ui.diff);
+      main.append(col, right);
+    } else {
+      main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
+    }
+    root.append(side, main);
+    paint();
+  }
+
+  function item(label, sub, active, onclick) {
+    const b = el("button", "cod-item" + (active ? " on" : ""), label);
+    if (sub) b.append(el("small", null, sub));
+    b.onclick = onclick; return b;
+  }
+
+  function renderProjects() {
+    if (!ui.projects) return;
+    ui.projects.textContent = "";
+    ((settings && settings.coding && settings.coding.projects) || []).forEach((p) => ui.projects.append(item(p.name, null, st.project && st.project.path === p.path, () => openProject(p))));
+  }
+
+  function renderSessions() {
+    ui.sessions.textContent = "";
+    if (!st.sessions.length) ui.sessions.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
+    st.sessions.forEach((s) => ui.sessions.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
+  }
+
+  function renderMode() { ui.mode.value = st.allowAll ? "all" : "ask"; }
+
+  function renderBanner() {
+    const b = ui.banner; b.textContent = ""; b.className = "cod-banner";
+    let msg = null, btn = null;
+    if (st.installing) {
+      msg = st.installing.msg || T("Scarico OpenCode…");
+      const bar = el("div", "bar-p"); const fill = el("div"); fill.style.width = Math.round((st.installing.frac || 0) * 100) + "%"; bar.append(fill);
+      b.append(el("span", null, msg), bar); b.hidden = false; return;
+    }
+    if (st.error) {
+      msg = st.error.msg; b.classList.add("warn");
+      if (st.error.kind === "install") { btn = el("button", "btn sm ok", T("Installa")); btn.onclick = install; }
+      if (st.error.kind === "retry") { btn = el("button", "btn sm", T("Riprova")); btn.onclick = () => { st.error = null; reload(); }; }
+      if (st.error.kind === "info") { btn = el("button", "btn sm", T("Chiudi")); btn.onclick = () => { st.error = null; renderBanner(); }; }
+    } else if (st.folder && !st.folder.ok) {
+      msg = st.folder.error; b.classList.add("warn");
+      btn = el("button", "btn sm", T("Riprova")); btn.onclick = () => openProject(st.project);
+    } else if (st.folder && st.folder.network) {
+      msg = T("Cartella di rete: funziona, ma è più lenta (npm install, letture di molti file).");
+    }
+    b.hidden = !msg;
+    if (msg) { b.append(el("span", null, msg)); if (btn) b.append(btn); }
+  }
+
+  function renderChat() {
+    const c = ui.chat; const atEnd = c.scrollHeight - c.scrollTop - c.clientHeight < 40;
+    c.textContent = "";
+    if (!st.project) { c.append(el("div", "cod-empty", T("Aggiungi la cartella di un progetto per iniziare."))); return; }
+    st.order.forEach((id) => {
+      const m = st.msgs.get(id);
+      m.parts.forEach((p) => {
+        if (p.type === "text" && p.text && !p.synthetic) c.append(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), p.text));
+        if (p.type === "tool") {
+          const s = p.state || {};
+          const what = s.title || (s.input && (s.input.command || s.input.filePath || s.input.path)) || "";
+          const line = el("div", "act" + (s.status === "error" ? " err" : s.status === "completed" ? " done" : ""), `${p.tool}${what ? " · " + what : ""}`);
+          line.prepend(icon("tool")); c.append(line);
+        }
+      });
+    });
+    paint();
+    if (atEnd) c.scrollTop = c.scrollHeight;
+  }
+
+  function renderPermission() {
+    const p = st.permission, box = ui.perm; box.textContent = ""; box.classList.toggle("show", !!p);
+    if (!p) return;
+    const h = el("div", "card-h"); h.append(icon("alert"), el("b", null, T("Vuole il tuo permesso")));
+    const cmd = el("code", null, (p.patterns && p.patterns.length ? p.patterns.join("\n") : p.permission) || "");
+    const row = el("div", "row2");
+    const once = el("button", "btn ok", T("Consenti una volta")); once.onclick = () => answer("once");
+    const deny = el("button", "btn", T("Nega")); deny.onclick = () => answer("reject");
+    row.append(once, deny);
+    box.append(h, el("div", "ap-desc", p.permission || ""), cmd, row);
+    paint();
+  }
+
+  function renderDiff() {
+    const d = ui.diff; d.textContent = "";
+    if (!st.diff.length) { if (layout === "window") d.append(el("div", "cod-empty", T("Nessun file modificato in questa sessione."))); return; }
+    d.append(el("div", "cod-lbl", T("File modificati · {n}", { n: st.diff.length })));
+    st.diff.forEach((f) => {
+      const det = el("details", "cod-file"); if (layout === "window" && st.diff.length <= 3) det.open = true;
+      const sum = el("summary");
+      sum.append(el("span", "cod-path", f.path), el("span", "add", "+" + f.additions), el("span", "del", "−" + f.deletions));
+      det.append(sum);
+      const pre = el("pre", "cod-patch");
+      (f.patch || "").split("\n").forEach((l) => {
+        if (/^(diff |index |--- |\+\+\+ )/.test(l)) return;
+        pre.append(el("div", l.startsWith("+") ? "a" : l.startsWith("-") ? "r" : l.startsWith("@@") ? "h" : "", l));
+      });
+      det.append(pre); d.append(det);
+    });
+  }
+
+  Iris.coding = {
+    mount,
+    reload,
+    onAttention: (cb) => { attentionCb = cb; },
+    setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
+    current: () => (st.project ? st.project.path : null),
+    busy: false,
+  };
+})();

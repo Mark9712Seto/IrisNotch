@@ -7,25 +7,7 @@
   const T = Iris.i18n.T;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  /* ---------- icone ---------- */
-  const ICONS = {
-    plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
-    pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
-    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-    send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
-    vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
-    voloff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
-    check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
-    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
-    tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
-  };
-  const icon = (n) => `<i data-i="${n}"><svg viewBox="0 0 24 24">${ICONS[n]}</svg></i>`;
-  function paintIcons(root) { root.querySelectorAll("i[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.i]}</svg>`; }); }
+  const paintIcons = Iris.paintIcons, icon = Iris.icon;
   paintIcons(document);
   /* Menu a tendina delle impostazioni con la stessa freccina di "Altre sessioni": a destra da chiusi, verso il basso aperti */
   document.querySelectorAll("#settings select").forEach((s) => {
@@ -84,7 +66,8 @@
      La finestra di Windows la contiene con un margine trasparente per l'ombra; il programma la sposta in pixel fisici.
      In cima allo schermo è una tacca; tirata giù si stacca e diventa una bolla, riportata in cima torna tacca.
      Nel browser la pagina fa da schermo. */
-  const EXP = { w: 460, h: 580 };
+  const EXP_CHAT = { w: 460, h: 580 }, EXP_CODING = { w: 900, h: 560 };
+  let EXP = EXP_CHAT;
   const MARGIN = { top: { l: 24, r: 24, t: 0, b: 34 }, bubble: { l: 24, r: 24, t: 24, b: 34 } };
   const SNAP = 24; // sotto questa distanza dal bordo alto la bolla torna tacca
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1257,7 +1240,7 @@
   $("settings").addEventListener("click", (e) => { if (e.target.closest(".set-body .seg button")) markDirty(true); });
   $("sUndo").onclick = closeSettings;
   // dopo un salvataggio (Salva, Test, Prova voce) non c'è più niente da annullare
-  function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
+  function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); renderCodingToggle(); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
   $("setBtn").onclick = () => ($("settings").classList.contains("show") ? closeSettings() : openSettings());
   // il bordo si vede cambiare subito sulla tacca (si salva lasciando il cursore)
   // Dimensione: si vede subito; la posizione salvata (in px dell'app) si converte, così l'isola resta dov'era
@@ -1357,6 +1340,7 @@
     applyZoom();
     await readScreen();
     renderTtsBtn();
+    renderCodingToggle();
     setState("idle");
     await place(false); autoGrow();
     eyes.setState("hello"); setTimeout(() => eyes.state === "hello" && eyes.setState("idle"), 2400);
@@ -1372,6 +1356,30 @@
     checkHealth(); setInterval(checkHealth, 15000);
     if (!settings.hermesUrl || !settings.hasHermesKey) { expand(); openSettings(); }
   })();
+
+  /* ---------- sezione Coding: selettore Chat / Coding e finestra staccata ---------- */
+  let codingMounted = false;
+  function setMode(m) {
+    const coding = m === "coding";
+    isl.classList.toggle("coding-mode", coding);
+    EXP = coding ? EXP_CODING : EXP_CHAT;
+    $("modeTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+    $("popBtn").hidden = !coding;
+    if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
+    if (expanded) place(true);
+  }
+  function renderCodingToggle() {
+    const on = !!(settings.coding && settings.coding.enabled);
+    $("modeTabs").hidden = !on;
+    if (!on && isl.classList.contains("coding-mode")) setMode("chat");
+    if (on && codingMounted) Iris.coding.reload();
+  }
+  $("modeTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+  $("popBtn").onclick = () => B.openCodingWindow(Iris.coding.current()).catch((e) => B.log("errore", e));
+  Iris.coding.onAttention((on) => {
+    if (on) { setMode("coding"); setState("approval"); expand(); }
+    else if (isl.dataset.state === "approval") setState("idle");
+  });
 
   /* ---------- animazioni personali (cartella "animazioni", file .json) ---------- */
   let mie = [];

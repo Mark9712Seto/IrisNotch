@@ -14,8 +14,10 @@
     <div class="eyes" id="eyes"></div>
     <div class="status" id="status"></div>
     <div class="head">
+      <div class="modes" id="modeTabs" hidden><button data-m="chat" class="on">Chat</button><button data-m="coding">Coding</button></div>
       <button class="sess-btn" id="sessBtn" title="Sessioni"><span id="sessTitle">Nuova conversazione</span><i data-i="down"></i></button>
       <button class="ic" id="newBtn" title="Nuova conversazione"><i data-i="plus"></i></button>
+      <button class="ic" id="popBtn" title="Apri in finestra" hidden><i data-i="popout"></i></button>
       <button class="ic" id="pinBtn" title="Tieni aperta"><i data-i="pin"></i></button>
       <button class="ic" id="setBtn" title="Impostazioni"><i data-i="sliders"></i><span class="dot" id="updDot"></span></button>
     </div>
@@ -43,6 +45,7 @@
     </div>
 
     <div class="chat" id="chat"></div>
+    <div class="coding-pane" id="codingPane"></div>
 
     <div class="card approval" id="approval">
       <div class="card-h"><i data-i="alert"></i><b>Iris chiede il via libera</b></div>
@@ -194,12 +197,14 @@
 <div class="demo-bar" id="demoBar"></div>
 
 <script src="i18n.js"></script>
+<script src="icons.js"></script>
 <script src="eyes.js"></script>
 <script src="eyes-nuove.js"></script>
 <script src="eyes-nuove2.js"></script>
 <script src="mock.js"></script>
 <script src="backend.js"></script>
 <script src="tts.js"></script>
+<script src="coding.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

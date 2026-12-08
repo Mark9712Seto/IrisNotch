@@ -347,3 +347,57 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 /* via libera nella tacca */
 .island.mini-ap .mini-q{color:#e3e7f2;font-size:12.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:6px}
 .island.mini-ap .mini-txt.code{font:12.5px/1.5 Consolas,ui-monospace,monospace;color:#fda4af;white-space:pre-wrap;word-break:break-word;border-left:2px solid var(--warn);padding-left:10px}
+
+/* ---------- sezione Coding ---------- */
+.modes{display:flex;background:#0d0e14;border:1px solid var(--line);border-radius:10px;padding:2px;margin-right:4px;flex:none}
+.modes[hidden]{display:none}
+.modes button{padding:4px 11px;border-radius:7px;color:var(--muted);font-size:12.5px}
+.modes button.on{background:#26304d;color:var(--fg)}
+.island.coding-mode .sess-btn,.island.coding-mode #newBtn{display:none}
+.coding-pane{display:none}
+.island.coding-mode .body>*:not(.coding-pane):not(.settings){display:none!important}
+.island.coding-mode .coding-pane{display:flex;flex:1;min-height:0;border-top:1px solid #12141d}
+.cod{display:flex;min-height:0;flex:1}
+.cod-side{width:210px;flex:none;border-right:1px solid #12141d;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.cod-lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 6px 3px}
+.cod-list{display:flex;flex-direction:column;gap:2px}
+.cod-item{text-align:left;padding:7px 9px;border-radius:9px;color:#cfd3e3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cod-item:hover{background:var(--hover)}
+.cod-item.on{background:#171923;color:var(--fg)}
+.cod-item small{display:block;color:var(--muted);font-size:11px}
+.cod-add{text-align:left;padding:7px 9px;border-radius:9px;color:var(--muted);border:1px dashed #262a3a;margin-top:4px}
+.cod-add:hover{color:var(--fg)}
+.cod-addrow{display:flex;gap:6px;margin-top:4px}
+.cod-addrow[hidden]{display:none}
+.cod-addrow input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12px;user-select:text}
+.cod-addrow .btn{flex:none}
+.cod-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.cod-work{flex:1;min-width:0;display:flex;flex-direction:column}
+.cod-right{width:44%;flex:none;border-left:1px solid #12141d;overflow-y:auto;padding:10px}
+.cod-banner{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:8px 10px;border-radius:11px;background:#121521;border:1px solid var(--line);font-size:12.5px;color:#cfd3e3}
+.cod-banner[hidden]{display:none}
+.cod-banner.warn{border-color:#5b2a33;background:rgba(251,113,133,.07)}
+.cod-banner span{flex:1}
+.cod-banner .btn{flex:none}
+.cod-banner .bar-p{display:block;flex:1}
+.cod .chat{min-height:0}
+.cod-empty{color:var(--muted);font-size:12.5px;padding:10px 6px}
+.cod-perm code{display:block;white-space:pre-wrap;margin:6px 0 8px;padding:7px 9px;border-radius:8px;background:#000;font-family:Consolas,ui-monospace,monospace;font-size:12.5px;user-select:text}
+.cod-diff{margin:0 12px 6px;max-height:34%;overflow-y:auto}
+.cod-window .cod-diff,.cod-right .cod-diff{margin:0;max-height:none}
+.cod-file{border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden}
+.cod-file summary{display:flex;gap:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;background:#0d0e14;list-style:none}
+.cod-path{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cod-file .add,.cod-patch .a{color:var(--ok)}
+.cod-file .del,.cod-patch .r{color:var(--warn)}
+.cod-patch{margin:0;padding:6px 0;font-family:Consolas,ui-monospace,monospace;font-size:12px;line-height:1.55;overflow-x:auto;user-select:text}
+.cod-patch div{padding:0 10px;white-space:pre}
+.cod-patch .a{background:rgba(74,222,128,.08)}
+.cod-patch .r{background:rgba(251,113,133,.1)}
+.cod-patch .h{color:var(--muted)}
+.cod-mode{flex:none;align-self:center;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:5px 6px;font-size:12px;max-width:128px}
+.cod-comp .mic.on{color:var(--warn)}
+.cod-comp [hidden]{display:none}
+/* finestra Coding staccata */
+body.cod-win{background:#000;height:100%;display:flex}
+body.cod-win .cod{height:100vh}
