@@ -153,6 +153,33 @@ pub struct Settings {
     pub island_sessions: Vec<String>,
     /// sessioni fissate in alto quando Hermes non sa fissarle (versioni vecchie)
     pub pinned_local: Vec<String>,
+    /// sezione Coding (OpenCode): spenta finché non la attivi
+    pub coding: Coding,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Project {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Coding {
+    pub enabled: bool,
+    /// llama.cpp (o un altro server compatibile OpenAI), con /v1 in fondo
+    pub llama_url: String,
+    pub model: String,
+    /// dove proporre le cartelle nuove (vuota = la cartella Documenti)
+    pub projects_dir: String,
+    pub projects: Vec<Project>,
+}
+
+impl Default for Coding {
+    fn default() -> Self {
+        Self { enabled: false, llama_url: "http://localhost:8080/v1".into(), model: "brain".into(), projects_dir: String::new(), projects: vec![] }
+    }
 }
 
 /// Le chiavi che l'interfaccia può mandare quando salva (campi vuoti = non cambiare).
@@ -248,4 +275,21 @@ pub fn for_ui(s: &Settings) -> serde_json::Value {
     v["stt"]["hasServerKey"] = get_secret("stt").is_some().into();
     v["tts"]["hasServerKey"] = get_secret("tts").is_some().into();
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coding_defaults_and_old_files() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!s.coding.enabled);
+        assert_eq!(s.coding.model, "brain");
+        assert_eq!(s.coding.llama_url, "http://localhost:8080/v1");
+        // file della 0.2.2: niente "coding"
+        let old: Settings = serde_json::from_str(r#"{"hermesUrl":"http://hermes.local:8642","autostart":true}"#).unwrap();
+        assert!(!old.coding.enabled);
+        assert!(old.coding.projects.is_empty());
+    }
 }
