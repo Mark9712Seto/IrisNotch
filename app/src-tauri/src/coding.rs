@@ -55,6 +55,8 @@ use tauri::{AppHandle, Manager};
 #[derive(Default)]
 pub struct CodingState {
     pub server: tokio::sync::Mutex<Option<crate::opencode::Server>>,
+    /// cartelle di cui stiamo già seguendo gli eventi
+    pub following: std::sync::Mutex<HashSet<String>>,
 }
 
 fn coding_settings(app: &AppHandle) -> crate::settings::Coding {
@@ -85,6 +87,7 @@ pub async fn coding_start(app: AppHandle) -> Result<(), String> {
     let st = app.state::<CodingState>();
     let mut g = st.server.lock().await;
     *g = None; // il Drop chiude il processo precedente
+    st.following.lock().unwrap().clear();
     let r = crate::opencode::start(&app, &c).await;
     match r {
         Ok(s) => {
@@ -109,9 +112,235 @@ pub fn stop_now(app: &AppHandle) {
     }
 }
 
+/* ---------------- API di OpenCode ---------------- */
+
+use serde_json::json;
+use std::collections::HashSet;
+use tauri::Emitter;
+
+pub fn valid_reply(reply: &str) -> Result<(), String> {
+    match reply {
+        "once" | "reject" => Ok(()),
+        _ => Err(format!("risposta non ammessa: {reply}")),
+    }
+}
+
+/// la sessione a cui appartiene un evento di OpenCode (le forme cambiano col tipo di evento)
+pub fn session_of(ev: &Value) -> Option<&str> {
+    let p = &ev["properties"];
+    p["sessionID"].as_str().or_else(|| p["info"]["sessionID"].as_str()).or_else(|| p["part"]["sessionID"].as_str())
+}
+
+#[derive(Clone)]
+pub struct Api {
+    base: String,
+    password: String,
+    http: reqwest::Client,
+}
+
+impl Api {
+    pub fn new(base: &str, password: &str) -> Self {
+        Self { base: base.to_string(), password: password.to_string(), http: reqwest::Client::new() }
+    }
+
+    fn req(&self, m: reqwest::Method, path: &str, dir: &str) -> reqwest::RequestBuilder {
+        self.http.request(m, format!("{}{path}", self.base)).basic_auth("opencode", Some(&self.password)).query(&[("directory", dir)])
+    }
+
+    async fn send(rb: reqwest::RequestBuilder) -> Result<Value, String> {
+        let r = rb.timeout(Duration::from_secs(30)).send().await.map_err(|e| format!("OpenCode: {e}"))?;
+        let status = r.status();
+        let text = r.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(format!("OpenCode {status}: {}", text.chars().take(300).collect::<String>()));
+        }
+        Ok(if text.trim().is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::String(text)) })
+    }
+
+    /// solo le sessioni di quella cartella, le più recenti prima
+    pub async fn sessions(&self, dir: &str) -> Result<Value, String> {
+        let v = Self::send(self.req(reqwest::Method::GET, "/session", dir)).await?;
+        let mut list: Vec<Value> = v.as_array().cloned().unwrap_or_default().into_iter().filter(|x| x["directory"].as_str().map_or(true, |d| same_dir(d, dir))).collect();
+        list.sort_by_key(|x| std::cmp::Reverse(x["time"]["updated"].as_i64().unwrap_or(0)));
+        Ok(Value::Array(list))
+    }
+
+    pub async fn create(&self, dir: &str, title: &str) -> Result<Value, String> {
+        Self::send(self.req(reqwest::Method::POST, "/session", dir).json(&json!({ "title": title }))).await
+    }
+
+    pub async fn messages(&self, dir: &str, id: &str) -> Result<Value, String> {
+        Self::send(self.req(reqwest::Method::GET, &format!("/session/{id}/message"), dir)).await
+    }
+
+    pub async fn prompt(&self, dir: &str, id: &str, text: &str) -> Result<(), String> {
+        Self::send(self.req(reqwest::Method::POST, &format!("/session/{id}/prompt_async"), dir).json(&json!({ "parts": [{ "type": "text", "text": text }] }))).await.map(|_| ())
+    }
+
+    pub async fn abort(&self, dir: &str, id: &str) -> Result<(), String> {
+        Self::send(self.req(reqwest::Method::POST, &format!("/session/{id}/abort"), dir)).await.map(|_| ())
+    }
+
+    pub async fn diff(&self, dir: &str, id: &str) -> Result<Value, String> {
+        Self::send(self.req(reqwest::Method::GET, &format!("/session/{id}/diff"), dir)).await
+    }
+
+    pub async fn reply(&self, dir: &str, request_id: &str, reply: &str) -> Result<(), String> {
+        valid_reply(reply)?;
+        Self::send(self.req(reqwest::Method::POST, &format!("/permission/{request_id}/reply"), dir).json(&json!({ "reply": reply }))).await.map(|_| ())
+    }
+
+    /// segue gli eventi della cartella finché la connessione regge (fino a 5 riprese)
+    pub async fn follow(&self, dir: String, emit: impl Fn(Value) + Send) {
+        use futures_util::StreamExt;
+        let mut retries = 0;
+        loop {
+            let rb = self.http.get(format!("{}/event", self.base)).basic_auth("opencode", Some(&self.password)).query(&[("directory", dir.as_str())]).header("Accept", "text/event-stream");
+            if let Ok(r) = rb.send().await {
+                if r.status().is_success() {
+                    retries = 0;
+                    let mut stream = r.bytes_stream();
+                    let mut buf = String::new();
+                    while let Some(Ok(chunk)) = stream.next().await {
+                        buf.push_str(&String::from_utf8_lossy(&chunk));
+                        while let Some(pos) = buf.find("\n\n") {
+                            let frame: String = buf.drain(..pos + 2).collect();
+                            let data: String = frame.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim_start).collect();
+                            if let Ok(ev) = serde_json::from_str::<Value>(&data) {
+                                emit(ev);
+                            }
+                        }
+                    }
+                }
+            }
+            retries += 1;
+            if retries > 5 {
+                emit(json!({ "type": "iris.disconnected", "properties": {} }));
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(800 * retries)).await;
+        }
+    }
+}
+
+fn same_dir(a: &str, b: &str) -> bool {
+    let n = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_lowercase();
+    n(a) == n(b)
+}
+
+async fn api(app: &AppHandle) -> Result<Api, String> {
+    let st = app.state::<CodingState>();
+    let g = st.server.lock().await;
+    g.as_ref().map(|s| Api::new(&s.base, &s.password)).ok_or_else(|| t("OpenCode non è avviato", "OpenCode isn't running"))
+}
+
+#[tauri::command]
+pub async fn coding_check_folder(path: String) -> FolderCheck {
+    check_folder(&path).await
+}
+
+#[tauri::command]
+pub async fn coding_sessions(app: AppHandle, dir: String) -> Result<Value, String> {
+    api(&app).await?.sessions(&dir).await
+}
+
+#[tauri::command]
+pub async fn coding_create(app: AppHandle, dir: String, title: String) -> Result<Value, String> {
+    api(&app).await?.create(&dir, &title).await
+}
+
+#[tauri::command]
+pub async fn coding_messages(app: AppHandle, dir: String, session_id: String) -> Result<Value, String> {
+    api(&app).await?.messages(&dir, &session_id).await
+}
+
+#[tauri::command]
+pub async fn coding_send(app: AppHandle, dir: String, session_id: String, text: String) -> Result<(), String> {
+    api(&app).await?.prompt(&dir, &session_id, &text).await
+}
+
+#[tauri::command]
+pub async fn coding_abort(app: AppHandle, dir: String, session_id: String) -> Result<(), String> {
+    api(&app).await?.abort(&dir, &session_id).await
+}
+
+#[tauri::command]
+pub async fn coding_diff(app: AppHandle, dir: String, session_id: String) -> Result<Value, String> {
+    api(&app).await?.diff(&dir, &session_id).await
+}
+
+#[tauri::command]
+pub async fn coding_reply(app: AppHandle, dir: String, request_id: String, reply: String) -> Result<(), String> {
+    valid_reply(&reply)?;
+    api(&app).await?.reply(&dir, &request_id, &reply).await
+}
+
+/// comincia a girare all'interfaccia gli eventi della cartella (una volta sola per cartella)
+#[tauri::command]
+pub async fn coding_follow(app: AppHandle, dir: String) -> Result<(), String> {
+    let api = api(&app).await?;
+    {
+        let st = app.state::<CodingState>();
+        let mut f = st.following.lock().unwrap();
+        if !f.insert(dir.clone()) {
+            return Ok(());
+        }
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let d = dir.clone();
+        let h = handle.clone();
+        api.follow(dir.clone(), move |ev| {
+            let _ = h.emit("coding-event", json!({ "dir": d, "event": ev }));
+        })
+        .await;
+        handle.state::<CodingState>().following.lock().unwrap().remove(&dir);
+    });
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reply_rejects_always() {
+        assert!(valid_reply("once").is_ok());
+        assert!(valid_reply("reject").is_ok());
+        // "always" salverebbe il permesso per sempre in OpenCode: non lo usiamo mai
+        assert!(valid_reply("always").is_err());
+        assert!(valid_reply("").is_err());
+    }
+
+    #[test]
+    fn session_of_reads_known_shapes() {
+        let a = serde_json::json!({"type":"permission.asked","properties":{"id":"per_1","sessionID":"ses_A"}});
+        let b = serde_json::json!({"type":"message.updated","properties":{"info":{"id":"msg_1","sessionID":"ses_B"}}});
+        let c = serde_json::json!({"type":"message.part.updated","properties":{"part":{"id":"prt_1","sessionID":"ses_C"}}});
+        let d = serde_json::json!({"type":"server.connected","properties":{}});
+        assert_eq!(session_of(&a), Some("ses_A"));
+        assert_eq!(session_of(&b), Some("ses_B"));
+        assert_eq!(session_of(&c), Some("ses_C"));
+        assert_eq!(session_of(&d), None);
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn api_against_real_server() {
+        let bin = std::env::var("OPENCODE_BIN").expect("OPENCODE_BIN");
+        let tmp = std::env::temp_dir().join(format!("iris-api-{}", std::process::id()));
+        let proj = tmp.join("progetto");
+        std::fs::create_dir_all(&proj).unwrap();
+        let s = crate::opencode::start_with(std::path::Path::new(&bin), &tmp, &crate::settings::Coding::default()).await.unwrap();
+        let api = Api::new(&s.base, &s.password);
+        let dir = proj.to_str().unwrap();
+        let created = api.create(dir, "prova").await.unwrap();
+        let id = created["id"].as_str().unwrap().to_string();
+        let list = api.sessions(dir).await.unwrap();
+        assert!(list.as_array().unwrap().iter().any(|x| x["id"] == id.as_str()));
+        let diff = api.diff(dir, &id).await.unwrap();
+        assert_eq!(diff, serde_json::json!([]));
+    }
 
     #[test]
     fn network_paths() {

@@ -744,7 +744,16 @@ pub fn run() {
             coding::opencode_status,
             coding::opencode_install,
             coding::coding_start,
-            coding::coding_stop
+            coding::coding_stop,
+            coding::coding_check_folder,
+            coding::coding_sessions,
+            coding::coding_create,
+            coding::coding_messages,
+            coding::coding_send,
+            coding::coding_abort,
+            coding::coding_diff,
+            coding::coding_reply,
+            coding::coding_follow
         ])
         .build(tauri::generate_context!())
         .expect("errore all'avvio di Iris")
