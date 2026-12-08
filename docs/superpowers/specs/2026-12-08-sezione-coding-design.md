@@ -1,6 +1,6 @@
 # Sezione Coding in Iris Notch — design
 
-Data: 2026-12-08 · Stato: approvato salvo il punto aperto sui permessi · Mockup: https://claude.ai/artifact/J96FcarvQA9oRJfg6KqrQB
+Data: 2026-12-08 · Stato: approvato · Mockup: https://claude.ai/artifact/J96FcarvQA9oRJfg6KqrQB
 
 ## Perché
 
@@ -61,7 +61,7 @@ Motore:
 ## Decisioni confermate da Marco (8 dic)
 
 - Branch `feat/sezione-coding`, PR verso `main`; il merge lo fa Marco dopo aver provato l'exe.
-- **Permessi**: default "Chiedi prima". Selettore sotto la chat Coding "Chiedi prima / Consenti tutto" (come in Claude).
+- **Permessi**: default "Chiedi prima". Selettore sotto la chat Coding "Chiedi prima / Consenti tutto" (come in Claude). Vale solo per la sessione: ogni sessione nuova riparte da "Chiedi prima".
 - **Finestra staccata**: lista progetti a sinistra, si passa da un progetto all'altro senza chiuderla.
 - **Diff** visibile sia nella vista compatta del notch sia nella finestra. Fonte: OpenCode; se non lo fornisce, `git diff` (solo progetti con git; senza git solo l'elenco file).
 - **Progetti in cartella locale o sul NAS** (percorso di rete o unità mappata). Su una cartella di rete Iris mostra un avviso (più lenta su `npm install` e letture di molti file); avvisi anche per cartella non raggiungibile o non trovata.
