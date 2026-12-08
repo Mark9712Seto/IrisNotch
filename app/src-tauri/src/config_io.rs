@@ -231,7 +231,7 @@ pub fn apply(
 
     let secrets = obj
         .get("secrets")
-        .map(serde_json::Value::clone)
+        .cloned()
         .map(|secrets| {
             let secrets: Secrets =
                 serde_json::from_value(secrets).unwrap_or_else(|_| Secrets::default());
@@ -242,6 +242,7 @@ pub fn apply(
     Ok((new_settings, secrets))
 }
 #[cfg(test)]
+#[allow(clippy::field_reassign_with_default)] // i test costruiscono le impostazioni un campo alla volta
 mod tests {
     use super::*;
     use crate::settings::{Project, Settings};

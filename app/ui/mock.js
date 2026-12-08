@@ -259,7 +259,7 @@
     openLogs: async () => {},
     checkUpdate: async () => ({ available: false }),
     openLink: async (url) => window.open(url, "_blank"),
-    appInfo: async () => ({ version: "0.2.2", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
+    appInfo: async () => ({ version: "0.3.0", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
     localHealth: async () => ({ running: true, ultima_frase: { calcolo_s: 0.31, audio_s: 3.1 } }),
     saveIsland: async () => {},
     // sezione Coding (finto OpenCode)
@@ -281,7 +281,8 @@
     codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
     onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
-    openCodingWindow: async (project) => { window.open("coding.html" + (project ? "?project=" + encodeURIComponent(project) : ""), "_blank", "width=1100,height=680"); },
+    // nella demo la "finestra" è una pagina a parte (window.open spesso è bloccato): si torna indietro col pulsante in alto
+    openCodingWindow: async (project) => { location.assign("coding.html" + (project ? "?project=" + encodeURIComponent(project) : "")); },
     configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),
     configPreview: async (text) => { const f = JSON.parse(text); if (f.version !== 1 || f.app !== "iris-notch") throw new Error(L("File non valido", "Invalid file")); return { hermesUrl: f.settings.hermesUrl, llamaUrl: f.settings.coding && f.settings.coding.llamaUrl, keys: Object.keys(f.secrets || {}).length, projects: f.projects || [] }; },
     configImport: async () => {},

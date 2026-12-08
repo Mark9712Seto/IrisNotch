@@ -125,12 +125,6 @@ pub fn valid_reply(reply: &str) -> Result<(), String> {
     }
 }
 
-/// la sessione a cui appartiene un evento di OpenCode (le forme cambiano col tipo di evento)
-pub fn session_of(ev: &Value) -> Option<&str> {
-    let p = &ev["properties"];
-    p["sessionID"].as_str().or_else(|| p["info"]["sessionID"].as_str()).or_else(|| p["part"]["sessionID"].as_str())
-}
-
 #[derive(Clone)]
 pub struct Api {
     base: String,
@@ -160,7 +154,7 @@ impl Api {
     /// solo le sessioni di quella cartella, le più recenti prima
     pub async fn sessions(&self, dir: &str) -> Result<Value, String> {
         let v = Self::send(self.req(reqwest::Method::GET, "/session", dir)).await?;
-        let mut list: Vec<Value> = v.as_array().cloned().unwrap_or_default().into_iter().filter(|x| x["directory"].as_str().map_or(true, |d| same_dir(d, dir))).collect();
+        let mut list: Vec<Value> = v.as_array().cloned().unwrap_or_default().into_iter().filter(|x| x["directory"].as_str().is_none_or(|d| same_dir(d, dir))).collect();
         list.sort_by_key(|x| std::cmp::Reverse(x["time"]["updated"].as_i64().unwrap_or(0)));
         Ok(Value::Array(list))
     }
@@ -411,18 +405,6 @@ mod tests {
         // "always" salverebbe il permesso per sempre in OpenCode: non lo usiamo mai
         assert!(valid_reply("always").is_err());
         assert!(valid_reply("").is_err());
-    }
-
-    #[test]
-    fn session_of_reads_known_shapes() {
-        let a = serde_json::json!({"type":"permission.asked","properties":{"id":"per_1","sessionID":"ses_A"}});
-        let b = serde_json::json!({"type":"message.updated","properties":{"info":{"id":"msg_1","sessionID":"ses_B"}}});
-        let c = serde_json::json!({"type":"message.part.updated","properties":{"part":{"id":"prt_1","sessionID":"ses_C"}}});
-        let d = serde_json::json!({"type":"server.connected","properties":{}});
-        assert_eq!(session_of(&a), Some("ses_A"));
-        assert_eq!(session_of(&b), Some("ses_B"));
-        assert_eq!(session_of(&c), Some("ses_C"));
-        assert_eq!(session_of(&d), None);
     }
 
     #[tokio::test]

@@ -2,6 +2,14 @@
 
 *Italiano più sotto ↓*
 
+## v0.3.0 — not released yet
+
+- **Coding section (optional, off by default):** a coding agent for your projects, powered by [OpenCode](https://opencode.ai) and your own model (llama.cpp or any OpenAI-compatible server). Turn it on in Settings → Coding section. Iris downloads OpenCode (version 1.19.6, about 80 MB) only the first time you use it and runs it on your PC, reachable only from your PC. It talks to your model directly, not through Hermes, so coding sessions don't fill Hermes' memory.
+- **Projects:** add a project folder (local or on a NAS: Iris warns when a network folder is slow or unreachable), and every project keeps its own sessions.
+- **In the notch or in a window:** a Chat / Coding switch at the top; in Coding the island opens wider, with projects, chat, permission requests and the changed files with their diff. ⧉ opens the same session in a full window with the diff beside the chat and a Preview tab for web apps (`http://localhost:…`).
+- **Asks before it acts:** every session starts on "Ask first": commands in the terminal need your OK (the eyes turn red), file edits inside the project are allowed. "Allow all", under the chat, only lasts for the open session and is never saved.
+- **Export / import settings:** Settings → Configuration saves everything to `iris-config.json` in Downloads. API keys go in only if you tick the box; projects too, and when you import Iris asks where each project folder is on that PC.
+
 ## v0.2.2 — 2026-10-05
 
 - **Compact voice:** with the island closed, hold the shortcut and talk without opening the chat. The notch stretches just enough to show what it heard: Enter (or a tap of the shortcut) sends, Esc cancels, hold it again to redo. Approvals are asked right in the notch (Enter allows once, Esc denies, long commands scroll with the mouse wheel), and the reply shows up there too. Click the eyes to open the full chat. On by default; it can be turned off in Speech to text.
@@ -36,6 +44,14 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 ---
 
 ## Italiano
+
+### v0.3.0 — non ancora rilasciata
+
+- **Sezione Coding (facoltativa, spenta di serie):** un agente di coding per i tuoi progetti, con [OpenCode](https://opencode.ai) e il tuo modello (llama.cpp o un qualunque server compatibile OpenAI). Si accende in Impostazioni → Sezione Coding. Iris scarica OpenCode (versione 1.19.6, circa 80 MB) solo la prima volta che lo usi e lo fa girare sul tuo PC, raggiungibile solo dal tuo PC. Parla direttamente con il modello, non passa da Hermes: le sessioni di coding non riempiono la memoria di Hermes.
+- **Progetti:** aggiungi la cartella di un progetto (locale o sul NAS: Iris avvisa se una cartella di rete è lenta o non raggiungibile); ogni progetto ha le sue sessioni.
+- **Nel notch o in finestra:** in alto il selettore Chat / Coding; in Coding l'isola si apre più larga, con progetti, chat, richieste di permesso e i file modificati con il loro diff. ⧉ apre la stessa sessione in una finestra completa, con il diff accanto alla chat e la scheda Anteprima per le app web (`http://localhost:…`).
+- **Chiede prima di agire:** ogni sessione parte da «Chiedi prima»: i comandi nel terminale vogliono il tuo via libera (gli occhi diventano rossi), le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta e non viene mai salvato.
+- **Esporta / importa le impostazioni:** Impostazioni → Configurazione salva tutto in `iris-config.json` nella cartella Download. Le chiavi API ci finiscono solo se spunti la casella; anche i progetti, e all'importazione Iris chiede dov'è la cartella di ogni progetto su quel PC.
 
 ### v0.2.2 — 05/10/2026
 
