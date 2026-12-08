@@ -299,6 +299,107 @@ pub async fn coding_follow(app: AppHandle, dir: String) -> Result<(), String> {
     Ok(())
 }
 
+/* ---------------- progetti, finestra, configurazione ---------------- */
+
+fn save_projects(app: &AppHandle, projects: Vec<crate::settings::Project>) -> Result<(), String> {
+    let st = app.state::<crate::AppState>();
+    let mut s = st.settings.lock().unwrap();
+    s.coding.projects = projects;
+    crate::settings::save(app, &s)
+}
+
+#[tauri::command]
+pub fn coding_add_project(app: AppHandle, name: String, path: String) -> Result<(), String> {
+    let mut list = coding_settings(&app).projects;
+    if !list.iter().any(|p| p.path == path) {
+        list.push(crate::settings::Project { name, path });
+    }
+    save_projects(&app, list)
+}
+
+#[tauri::command]
+pub fn coding_remove_project(app: AppHandle, path: String) -> Result<(), String> {
+    let list = coding_settings(&app).projects.into_iter().filter(|p| p.path != path).collect();
+    save_projects(&app, list)
+}
+
+/// prova l'indirizzo di llama.cpp (o di un server compatibile OpenAI) e ne elenca i modelli
+#[tauri::command]
+pub async fn coding_test_llama(url: String) -> Result<Value, String> {
+    let u = format!("{}/models", url.trim_end_matches('/'));
+    let r = reqwest::Client::new().get(&u).timeout(Duration::from_secs(8)).send().await.map_err(|e| format!("{u}: {e}"))?;
+    if !r.status().is_success() {
+        return Err(format!("{u}: {}", r.status()));
+    }
+    let v: Value = r.json().await.map_err(|e| e.to_string())?;
+    let models: Vec<Value> = v["data"].as_array().cloned().unwrap_or_default().into_iter().filter_map(|m| m["id"].as_str().map(|s| Value::String(s.into()))).collect();
+    Ok(json!({ "ok": true, "models": models }))
+}
+
+/// la finestra Coding completa: una sola, la porta davanti se c'è già
+#[tauri::command]
+pub async fn open_coding_window(app: AppHandle, project: Option<String>) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("coding") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        if let Some(p) = project {
+            let _ = w.emit("coding-open-project", p);
+        }
+        return Ok(());
+    }
+    let url = match &project {
+        Some(p) => format!("coding.html?project={}", urlencode(p)),
+        None => "coding.html".into(),
+    };
+    tauri::WebviewWindowBuilder::new(&app, "coding", tauri::WebviewUrl::App(url.into()))
+        .title("Iris · Coding")
+        .inner_size(1100.0, 680.0)
+        .min_inner_size(720.0, 420.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+fn urlencode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+#[tauri::command]
+pub fn config_export(app: AppHandle, include_keys: bool, include_projects: bool) -> Result<Value, String> {
+    let s = app.state::<crate::AppState>().settings.lock().unwrap().clone();
+    let g = crate::settings::get_secret;
+    let keys = include_keys.then(|| (g("hermes"), g("stt"), g("tts")));
+    let file = crate::config_io::export(&s, keys, include_projects);
+    let dir = app.path().download_dir().unwrap_or_else(|_| crate::settings::data_dir(&app));
+    let path = dir.join("iris-config.json");
+    std::fs::write(&path, serde_json::to_string_pretty(&file).unwrap_or_default()).map_err(|e| e.to_string())?;
+    Ok(json!({ "path": path.to_string_lossy() }))
+}
+
+#[tauri::command]
+pub fn config_preview(text: String) -> Result<Value, String> {
+    let file: Value = serde_json::from_str(&text).map_err(|_| t("Il file non è una configurazione di Iris", "The file isn't an Iris configuration"))?;
+    crate::config_io::preview(&file)
+}
+
+#[tauri::command]
+pub fn config_import(app: AppHandle, text: String, projects: Vec<crate::settings::Project>) -> Result<(), String> {
+    let file: Value = serde_json::from_str(&text).map_err(|_| t("Il file non è una configurazione di Iris", "The file isn't an Iris configuration"))?;
+    let current = app.state::<crate::AppState>().settings.lock().unwrap().clone();
+    let (s, sec) = crate::config_io::apply(&current, &file, &projects)?;
+    let new_projects = s.coding.projects.clone();
+    crate::save_settings(app.clone(), app.state::<crate::AppState>(), s, sec)?;
+    save_projects(&app, new_projects)
+}
+
+#[cfg(test)]
+mod glue_tests {
+    #[test]
+    fn urlencode_paths() {
+        assert_eq!(super::urlencode(r"D:\Progetti\a b"), "D%3A%5CProgetti%5Ca%20b");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

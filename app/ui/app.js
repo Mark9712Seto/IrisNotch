@@ -1122,6 +1122,7 @@
     segnaVisto(); // la versione nuova l'hai vista: il pallino sull'icona sparisce
     setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); // per "Annulla": com'era all'apertura
     $("sZoom").value = String(zoom()); $("sLang").value = Iris.lang;
+    fillCoding(s); showCodingSet(false);
     const vol = Math.round((s.tts.volume != null ? s.tts.volume : 1) * 100); $("sVol").value = vol; $("sVolVal").textContent = vol + "%";
     $("sUrl").value = s.hermesUrl || ""; $("sKey").value = ""; $("sKey").placeholder = T(s.hasHermesKey ? "•••••••• salvata (scrivi per cambiarla)" : "incolla la chiave");
     seg("sSttMode", s.stt.mode, (v) => (s.stt.mode = v));
@@ -1169,6 +1170,8 @@
     s.tts.unloadMinutes = +$("lUnload").value;
     s.shortcuts.ptt = $("sPtt").value.trim() || "Ctrl+Alt+Space"; s.shortcuts.open = $("sOpen").value.trim() || "Ctrl+Alt+I";
     s.autostart = $("sAutostart").checked; s.debug = $("sDebug").checked;
+    s.coding.enabled = $("sCodingOn").checked; s.coding.llamaUrl = $("cUrl").value.trim().replace(/\/+$/, "");
+    s.coding.model = $("cModel").value.trim() || "brain"; s.coding.projectsDir = $("cDir").value.trim();
     s.island.follow = $("sFollow").checked; if (!s.island.follow) eyes.lookAt(null);
     const ow = $("sOpenWhen").value; s.island.open = ow === "click" ? "click" : "hover"; if (ow !== "click") s.island.openDelay = +ow;
     s.island.closeDelay = +$("sCloseAfter").value;
@@ -1257,7 +1260,7 @@
   $("sBorder").oninput = () => { settings.island.border = +$("sBorder").value; $("sBorderVal").textContent = settings.island.border + " px"; place(false); };
   $("sShowArea").onchange = () => isl.classList.toggle("show-area", $("sShowArea").checked);
   $("sIslCenter").onclick = async () => { Object.assign(settings.island, { mode: "top", x: null, y: null, screen: "" }); scr = Iris.isTauri ? zs(await B.screenInfo(null).catch(() => scr)) : scr; place(false); B.saveIsland(settings.island).catch(() => {}); };
-  $("setBack").onclick = closeSettings;
+  $("setBack").onclick = () => ($("codingSet").hidden ? closeSettings() : showCodingSet(false));
   $("sSave").onclick = async () => {
     const secrets = readSettings();
     const langPrima = Iris.lang;
@@ -1356,6 +1359,64 @@
     checkHealth(); setInterval(checkHealth, 15000);
     if (!settings.hermesUrl || !settings.hasHermesKey) { expand(); openSettings(); }
   })();
+
+  /* ---------- impostazioni: pagina Coding ed esporta/importa ---------- */
+  function fillCoding(s) {
+    const c = s.coding || {};
+    $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
+    $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
+  }
+  function showCodingSet(on) {
+    $("settings").querySelector(".set-body:not(#codingSet)").hidden = on; $("codingSet").hidden = !on;
+    $("settings").querySelector(".set-h b").textContent = T(on ? "Impostazioni Coding" : "Impostazioni");
+    if (on) ocState();
+  }
+  async function ocState() {
+    const st = await B.codingStatus();
+    $("cOcState").textContent = st.installed ? T("Versione {v} · scaricato", { v: st.version }) : T("Non ancora scaricato (circa 80 MB)");
+    $("cOcInstall").textContent = T(st.installed ? (st.version !== st.wanted ? "Aggiorna" : "Riscarica") : "Scarica");
+  }
+  $("sCodingOpen").onclick = () => showCodingSet(true);
+  $("cTest").onclick = async () => {
+    $("cTestRes").textContent = T("Provo…");
+    try {
+      const r = await B.codingTestLlama($("cUrl").value.trim());
+      $("cTestRes").textContent = T("Raggiungibile · modelli: {m}", { m: r.models.join(", ") || "—" });
+      const dl = $("cModels"); dl.textContent = ""; r.models.forEach((m) => { const o = document.createElement("option"); o.value = m; dl.append(o); });
+    } catch (e) { $("cTestRes").textContent = String(e); }
+  };
+  B.onOpencodeInstall((p) => { $("cOcBar").classList.add("show"); $("cOcState").textContent = p.msg || ""; if (p.frac != null) $("cOcProg").style.width = Math.round(p.frac * 100) + "%"; });
+  $("cOcInstall").onclick = async () => {
+    $("cOcInstall").disabled = true;
+    try { await B.codingInstall(); } catch (e) { $("cOcState").textContent = String(e); }
+    $("cOcInstall").disabled = false; $("cOcBar").classList.remove("show"); ocState();
+  };
+  $("sExport").onclick = async () => {
+    try { const r = await B.configExport($("sExpKeys").checked, $("sExpProj").checked); $("sCfgRes").textContent = T("Salvato in {p}", { p: r.path }); }
+    catch (e) { $("sCfgRes").textContent = String(e); }
+  };
+  $("sImportBtn").onclick = () => $("sImport").click();
+  $("sImport").onchange = async () => {
+    const f = $("sImport").files[0]; $("sImport").value = ""; if (!f) return;
+    const text = await f.text(), box = $("sImpBox"); box.textContent = "";
+    let pv; try { pv = await B.configPreview(text); } catch (e) { $("sCfgRes").textContent = String(e); return; }
+    const line = (t) => { const d = document.createElement("div"); d.className = "res"; d.textContent = t; box.append(d); };
+    line(T("Hermes: {u}", { u: pv.hermesUrl || "—" })); line(T("llama.cpp: {u}", { u: pv.llamaUrl || "—" })); line(T("Chiavi nel file: {n}", { n: pv.keys }));
+    const inputs = (pv.projects || []).map((p) => {
+      const l = document.createElement("label"); l.textContent = T("Dov'è «{n}» su questo PC? (vuoto = salta)", { n: p.name });
+      const i = document.createElement("input"); i.value = p.path; l.append(i); box.append(l); return [p.name, i];
+    });
+    const row = document.createElement("div"); row.className = "row2";
+    const ok = document.createElement("button"); ok.className = "btn ok"; ok.textContent = T("Importa");
+    const no = document.createElement("button"); no.className = "btn"; no.textContent = T("Annulla");
+    row.append(ok, no); box.append(row); box.hidden = false;
+    no.onclick = () => { box.hidden = true; };
+    ok.onclick = async () => {
+      const projects = inputs.map(([name, i]) => ({ name, path: i.value.trim() })).filter((p) => p.path);
+      try { await B.configImport(text, projects); settings = await B.getSettings(); saved(); openSettings(); $("sCfgRes").textContent = T("Configurazione importata"); }
+      catch (e) { $("sCfgRes").textContent = String(e); }
+    };
+  };
 
   /* ---------- sezione Coding: selettore Chat / Coding e finestra staccata ---------- */
   let codingMounted = false;

@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permessi della finestra dell'isola",
-  "windows": ["main"],
+  "windows": ["main", "coding"],
   "permissions": ["core:default"]
 }

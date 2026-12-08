@@ -36,12 +36,15 @@
 
   /* ---------- avvio ---------- */
 
+  let opts0 = {};
   async function mount(r, opts) {
+    opts0 = opts || {};
     root = r; layout = (opts && opts.layout) || "compact";
     root.classList.add("cod", "cod-" + layout);
     build();
     B().onCodingEvent(onEvent);
     B().onOpencodeInstall((p) => { st.installing = p; renderBanner(); });
+    if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
     await reload();
   }
 
@@ -55,7 +58,8 @@
     try { await B().codingStart(); st.ready = true; st.error = null; }
     catch (e) { st.error = { kind: "retry", msg: T("OpenCode non è partito: {e}", { e }) }; }
     renderBanner();
-    const first = st.project || (c.projects || [])[0];
+    const wanted = opts0.project && (c.projects || []).find((x) => x.path === opts0.project);
+    const first = st.project || wanted || (c.projects || [])[0];
     if (st.ready && first) await openProject(first);
   }
 
@@ -84,9 +88,8 @@
     const path = (ui.addPath.value || "").trim();
     if (!path) return;
     const name = path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-    const c = settings.coding;
-    if (!c.projects.some((x) => x.path === path)) c.projects.push({ name, path });
-    await B().saveSettings(settings, {});
+    await B().codingAddProject(name, path);
+    settings = await B().getSettings();
     ui.addPath.value = ""; ui.addRow.hidden = true;
     await openProject({ name, path });
   }
@@ -226,7 +229,21 @@
 
     if (layout === "window") {
       const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
-      const right = el("div", "cod-right"); right.append(ui.diff);
+      const right = el("div", "cod-right");
+      const tabs = el("div", "modes cod-tabs");
+      const tFiles = el("button", "on", T("File")), tPrev = el("button", null, T("Anteprima"));
+      tabs.append(tFiles, tPrev);
+      ui.preview = el("div", "cod-preview"); ui.preview.hidden = true;
+      const bar = el("div", "cod-prevbar");
+      ui.prevUrl = el("input"); ui.prevUrl.placeholder = "http://localhost:5173";
+      const go = el("button", "btn sm", T("Apri")); const rl = el("button", "ic"); rl.title = T("Ricarica"); rl.append(icon("redo"));
+      ui.frame = el("iframe"); ui.frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin allow-popups"); ui.frame.title = T("Anteprima");
+      const load = () => { const u = ui.prevUrl.value.trim(); if (/^https?:\/\//i.test(u)) ui.frame.src = u; else showErr(T("L'anteprima apre solo indirizzi http:// o https://")); };
+      go.onclick = load; ui.prevUrl.onkeydown = (e) => { if (e.key === "Enter") load(); }; rl.onclick = () => { if (ui.frame.src) ui.frame.src = ui.frame.src; };
+      bar.append(ui.prevUrl, go, rl); ui.preview.append(bar, ui.frame);
+      const show = (prev) => { tFiles.classList.toggle("on", !prev); tPrev.classList.toggle("on", prev); ui.diff.hidden = prev; ui.preview.hidden = !prev; };
+      tFiles.onclick = () => show(false); tPrev.onclick = () => show(true);
+      right.append(tabs, ui.diff, ui.preview);
       main.append(col, right);
     } else {
       main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
@@ -285,6 +302,7 @@
     st.order.forEach((id) => {
       const m = st.msgs.get(id);
       m.parts.forEach((p) => {
+        if (ui.prevUrl && !ui.prevUrl.value && p.text) { const u = /https?:\/\/(localhost|127\.0\.0\.1):\d+[^\s)'"]*/.exec(p.text); if (u) ui.prevUrl.value = u[0]; }
         if (p.type === "text" && p.text && !p.synthetic) c.append(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), p.text));
         if (p.type === "tool") {
           const s = p.state || {};

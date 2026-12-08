@@ -276,6 +276,8 @@
     codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
     codingDiff: async (dir, id) => ocDiff[id] || [],
     codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
+    codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
     codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
     onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),

@@ -408,6 +408,18 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 /* finestra Coding staccata */
 body.cod-win{background:#000;height:100%;display:flex}
 body.cod-win .cod{height:100vh}
+.settings .note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
+.imp{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d0e14}
+.imp[hidden],#codingSet[hidden],.set-body[hidden]{display:none}
+#popBtn[hidden]{display:none}
+.cod-window .cod-main{flex-direction:row}
+.cod-tabs{align-self:flex-start;margin-bottom:8px}
+.cod-preview{display:flex;flex-direction:column;gap:8px;height:calc(100% - 44px)}
+.cod-preview[hidden],.cod-diff[hidden]{display:none}
+.cod-prevbar{display:flex;gap:6px;align-items:center}
+.cod-prevbar input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12.5px;user-select:text}
+.cod-prevbar .btn{flex:none}
+.cod-preview iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
 
 </style>
 </head>
@@ -574,6 +586,23 @@ body.cod-win .cod{height:100vh}
           </div>
         </section>
         <section>
+          <h3>Sezione Coding</h3>
+          <div class="pair">
+            <label class="chip"><input type="checkbox" id="sCodingOn"><span>Mostra la sezione Coding</span><i class="q" data-tip="Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.">?</i></label>
+            <button class="btn" id="sCodingOpen">Impostazioni Coding ›</button>
+          </div>
+        </section>
+        <section>
+          <h3>Configurazione <i class="q" data-tip="Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.">?</i></h3>
+          <div class="pair">
+            <label class="chip"><input type="checkbox" id="sExpKeys"><span>Includi le chiavi API</span></label>
+            <label class="chip"><input type="checkbox" id="sExpProj" checked><span>Includi progetti</span></label>
+          </div>
+          <div class="row2 wrap"><button class="btn" id="sExport">Esporta…</button><button class="btn" id="sImportBtn">Importa…</button><input type="file" id="sImport" accept=".json,application/json" hidden></div>
+          <span class="res" id="sCfgRes"></span>
+          <div class="imp" id="sImpBox" hidden></div>
+        </section>
+        <section>
           <h3>Debug e prove</h3>
           <div class="pair">
             <label class="chip"><input type="checkbox" id="sDebug"><span>Modalità debug</span><i class="q" data-tip="Registra nel log tutte le azioni, non solo gli errori. Il log non contiene mai le chiavi; il testo dei messaggi ci finisce solo con questa modalità accesa.">?</i></label>
@@ -593,6 +622,24 @@ body.cod-win .cod{height:100vh}
           <p class="help">Iris Notch è un progetto indipendente: non è affiliato a Nous Research (Hermes Agent) né al progetto Piper. Il programma è fornito così com'è, senza garanzie.</p>
           </div>
         </details></section>
+      </div>
+      <div class="set-body" id="codingSet" hidden>
+        <section>
+          <h3>Modello</h3>
+          <div class="keyrow"><label>Indirizzo llama.cpp <i class="q" data-tip="Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.">?</i><input id="cUrl" placeholder="http://server:8080/v1"></label><button class="btn sm" id="cTest">Test</button></div>
+          <label>Modello<input id="cModel" list="cModels" placeholder="brain"></label><datalist id="cModels"></datalist>
+          <span class="res" id="cTestRes"></span>
+        </section>
+        <section>
+          <h3>OpenCode</h3>
+          <div class="row2"><span class="res" id="cOcState"></span><button class="btn" id="cOcInstall">Scarica</button></div>
+          <div class="bar-p" id="cOcBar"><div id="cOcProg"></div></div>
+          <label>Cartella progetti predefinita<input id="cDir" placeholder="D:\Progetti"></label>
+        </section>
+        <section>
+          <h3>Permessi</h3>
+          <p class="note">Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta.</p>
+        </section>
       </div>
       <div class="set-f"><button class="btn ok" id="sSave"><i data-i="check"></i>Salva</button><button class="btn sm undo" id="sUndo" title="Annulla le modifiche non salvate">Annulla</button><span class="ver"><span id="verTxt"></span><button class="newver" id="newVer" title="Apri la pagina della versione nuova su GitHub"></button></span></div>
     </div>
@@ -714,6 +761,30 @@ body.cod-win .cod{height:100vh}
     "Apri / chiudi": "Open / close", "Tieni premuto: parla": "Hold: talk", "Chiedi il meteo": "Ask the weather", "Azione con via libera": "Action with approval",
     "Hermes irraggiungibile": "Hermes unreachable", "Easter egg": "Easter egg",
     "Che tempo fa domani a Roma?": "What's the weather tomorrow in Rome?", "Segna nel budget la bolletta della luce": "Add the electricity bill to the budget",
+    // sezione Coding
+    "Aggiungi cartella": "Add folder", "Aggiungi la cartella di un progetto per iniziare.": "Add a project folder to start.", "Aggiungi": "Add",
+    "Ancora nessuna sessione.": "No sessions yet.", "Anteprima": "Preview", "Apri": "Open",
+    "Cartella di rete: funziona, ma è più lenta (npm install, letture di molti file).": "Network folder: it works, but it's slower (npm install, reading many files).",
+    "Chiedi prima": "Ask first", "Consenti tutto": "Allow all", "Consenti una volta": "Allow once", "Chiudi": "Close", "Errore": "Error",
+    "Connessione con OpenCode persa": "Lost connection to OpenCode", "File modificati · {n}": "Changed files · {n}", "File": "Files",
+    "Incolla il percorso, es. D:\\Progetti\\app": "Paste the path, e.g. D:\\Projects\\app", "Installa": "Install",
+    "L'anteprima apre solo indirizzi http:// o https://": "The preview only opens http:// or https:// addresses",
+    "Nessun file modificato in questa sessione.": "No files changed in this session.", "Nuova sessione": "New session",
+    "OpenCode non è partito: {e}": "OpenCode didn't start: {e}", "Per usare il Coding serve OpenCode (circa 80 MB).": "Coding needs OpenCode (about 80 MB).",
+    "Permessi di questa sessione": "Permissions for this session", "Progetti": "Projects", "Ricarica": "Reload", "Riprova": "Retry",
+    "Scarico OpenCode…": "Downloading OpenCode…", "Scrivi cosa deve fare nel progetto…": "Tell it what to do in the project…", "Vuole il tuo permesso": "It needs your permission",
+    "Chiavi nel file: {n}": "Keys in the file: {n}", "Configurazione importata": "Configuration imported",
+    "Dov'è «{n}» su questo PC? (vuoto = salta)": "Where is “{n}” on this PC? (empty = skip)", "Hermes: {u}": "Hermes: {u}", "Importa": "Import",
+    "Non ancora scaricato (circa 80 MB)": "Not downloaded yet (about 80 MB)", "Provo…": "Testing…", "Raggiungibile · modelli: {m}": "Reachable · models: {m}",
+    "Salvato in {p}": "Saved to {p}", "Riscarica": "Download again", "Versione {v} · scaricato": "Version {v} · downloaded", "llama.cpp: {u}": "llama.cpp: {u}",
+    "Impostazioni Coding": "Coding settings", "Impostazioni Coding ›": "Coding settings ›", "Sezione Coding": "Coding section",
+    "Mostra la sezione Coding": "Show the Coding section", "Configurazione": "Configuration", "Includi le chiavi API": "Include API keys", "Includi progetti": "Include projects",
+    "Esporta…": "Export…", "Importa…": "Import…", "Modello": "Model", "Indirizzo llama.cpp": "llama.cpp address", "Cartella progetti predefinita": "Default projects folder",
+    "Permessi": "Permissions", "Apri in finestra": "Open in window",
+    "Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.": "Projects with OpenCode, kept apart from the Hermes chat. When off, it disappears from the island and OpenCode is never downloaded or started.",
+    "Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.": "Move your settings to another PC with a file. API keys go in only if you tick the box: keep the file safe.",
+    "Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.": "OpenAI-compatible server, ending in /v1. Use the same model as Hermes: llama.cpp keeps one loaded at a time.",
+    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. “Allow all”, under the chat, only applies to the open session.",
   };
   let lang = "it";
   function T(s, vars) {
@@ -760,7 +831,7 @@ body.cod-win .cod{height:100vh}
     pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
     sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-    popout: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    redo: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', popout: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
     send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
     vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
     voloff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
@@ -2733,6 +2804,8 @@ body.cod-win .cod{height:100vh}
     codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
     codingDiff: async (dir, id) => ocDiff[id] || [],
     codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
+    codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
     codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
     onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
@@ -2843,6 +2916,9 @@ body.cod-win .cod{height:100vh}
     codingDiff: (dir, sessionId) => invoke("coding_diff", { dir, sessionId }),
     codingReply: (dir, requestId, reply) => invoke("coding_reply", { dir, requestId, reply }),
     codingTestLlama: (url) => invoke("coding_test_llama", { url }),
+    codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
+    codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
+    onCodingOpenProject: on("coding-open-project"),
     onCodingEvent: on("coding-event"),
     openCodingWindow: (project) => invoke("open_coding_window", { project: project || null }),
     configExport: (includeKeys, includeProjects) => invoke("config_export", { includeKeys, includeProjects }),
@@ -3069,12 +3145,15 @@ body.cod-win .cod{height:100vh}
 
   /* ---------- avvio ---------- */
 
+  let opts0 = {};
   async function mount(r, opts) {
+    opts0 = opts || {};
     root = r; layout = (opts && opts.layout) || "compact";
     root.classList.add("cod", "cod-" + layout);
     build();
     B().onCodingEvent(onEvent);
     B().onOpencodeInstall((p) => { st.installing = p; renderBanner(); });
+    if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
     await reload();
   }
 
@@ -3088,7 +3167,8 @@ body.cod-win .cod{height:100vh}
     try { await B().codingStart(); st.ready = true; st.error = null; }
     catch (e) { st.error = { kind: "retry", msg: T("OpenCode non è partito: {e}", { e }) }; }
     renderBanner();
-    const first = st.project || (c.projects || [])[0];
+    const wanted = opts0.project && (c.projects || []).find((x) => x.path === opts0.project);
+    const first = st.project || wanted || (c.projects || [])[0];
     if (st.ready && first) await openProject(first);
   }
 
@@ -3117,9 +3197,8 @@ body.cod-win .cod{height:100vh}
     const path = (ui.addPath.value || "").trim();
     if (!path) return;
     const name = path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-    const c = settings.coding;
-    if (!c.projects.some((x) => x.path === path)) c.projects.push({ name, path });
-    await B().saveSettings(settings, {});
+    await B().codingAddProject(name, path);
+    settings = await B().getSettings();
     ui.addPath.value = ""; ui.addRow.hidden = true;
     await openProject({ name, path });
   }
@@ -3259,7 +3338,21 @@ body.cod-win .cod{height:100vh}
 
     if (layout === "window") {
       const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
-      const right = el("div", "cod-right"); right.append(ui.diff);
+      const right = el("div", "cod-right");
+      const tabs = el("div", "modes cod-tabs");
+      const tFiles = el("button", "on", T("File")), tPrev = el("button", null, T("Anteprima"));
+      tabs.append(tFiles, tPrev);
+      ui.preview = el("div", "cod-preview"); ui.preview.hidden = true;
+      const bar = el("div", "cod-prevbar");
+      ui.prevUrl = el("input"); ui.prevUrl.placeholder = "http://localhost:5173";
+      const go = el("button", "btn sm", T("Apri")); const rl = el("button", "ic"); rl.title = T("Ricarica"); rl.append(icon("redo"));
+      ui.frame = el("iframe"); ui.frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin allow-popups"); ui.frame.title = T("Anteprima");
+      const load = () => { const u = ui.prevUrl.value.trim(); if (/^https?:\/\//i.test(u)) ui.frame.src = u; else showErr(T("L'anteprima apre solo indirizzi http:// o https://")); };
+      go.onclick = load; ui.prevUrl.onkeydown = (e) => { if (e.key === "Enter") load(); }; rl.onclick = () => { if (ui.frame.src) ui.frame.src = ui.frame.src; };
+      bar.append(ui.prevUrl, go, rl); ui.preview.append(bar, ui.frame);
+      const show = (prev) => { tFiles.classList.toggle("on", !prev); tPrev.classList.toggle("on", prev); ui.diff.hidden = prev; ui.preview.hidden = !prev; };
+      tFiles.onclick = () => show(false); tPrev.onclick = () => show(true);
+      right.append(tabs, ui.diff, ui.preview);
       main.append(col, right);
     } else {
       main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
@@ -3318,6 +3411,7 @@ body.cod-win .cod{height:100vh}
     st.order.forEach((id) => {
       const m = st.msgs.get(id);
       m.parts.forEach((p) => {
+        if (ui.prevUrl && !ui.prevUrl.value && p.text) { const u = /https?:\/\/(localhost|127\.0\.0\.1):\d+[^\s)'"]*/.exec(p.text); if (u) ui.prevUrl.value = u[0]; }
         if (p.type === "text" && p.text && !p.synthetic) c.append(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), p.text));
         if (p.type === "tool") {
           const s = p.state || {};
@@ -4498,6 +4592,7 @@ body.cod-win .cod{height:100vh}
     segnaVisto(); // la versione nuova l'hai vista: il pallino sull'icona sparisce
     setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); // per "Annulla": com'era all'apertura
     $("sZoom").value = String(zoom()); $("sLang").value = Iris.lang;
+    fillCoding(s); showCodingSet(false);
     const vol = Math.round((s.tts.volume != null ? s.tts.volume : 1) * 100); $("sVol").value = vol; $("sVolVal").textContent = vol + "%";
     $("sUrl").value = s.hermesUrl || ""; $("sKey").value = ""; $("sKey").placeholder = T(s.hasHermesKey ? "•••••••• salvata (scrivi per cambiarla)" : "incolla la chiave");
     seg("sSttMode", s.stt.mode, (v) => (s.stt.mode = v));
@@ -4545,6 +4640,8 @@ body.cod-win .cod{height:100vh}
     s.tts.unloadMinutes = +$("lUnload").value;
     s.shortcuts.ptt = $("sPtt").value.trim() || "Ctrl+Alt+Space"; s.shortcuts.open = $("sOpen").value.trim() || "Ctrl+Alt+I";
     s.autostart = $("sAutostart").checked; s.debug = $("sDebug").checked;
+    s.coding.enabled = $("sCodingOn").checked; s.coding.llamaUrl = $("cUrl").value.trim().replace(/\/+$/, "");
+    s.coding.model = $("cModel").value.trim() || "brain"; s.coding.projectsDir = $("cDir").value.trim();
     s.island.follow = $("sFollow").checked; if (!s.island.follow) eyes.lookAt(null);
     const ow = $("sOpenWhen").value; s.island.open = ow === "click" ? "click" : "hover"; if (ow !== "click") s.island.openDelay = +ow;
     s.island.closeDelay = +$("sCloseAfter").value;
@@ -4633,7 +4730,7 @@ body.cod-win .cod{height:100vh}
   $("sBorder").oninput = () => { settings.island.border = +$("sBorder").value; $("sBorderVal").textContent = settings.island.border + " px"; place(false); };
   $("sShowArea").onchange = () => isl.classList.toggle("show-area", $("sShowArea").checked);
   $("sIslCenter").onclick = async () => { Object.assign(settings.island, { mode: "top", x: null, y: null, screen: "" }); scr = Iris.isTauri ? zs(await B.screenInfo(null).catch(() => scr)) : scr; place(false); B.saveIsland(settings.island).catch(() => {}); };
-  $("setBack").onclick = closeSettings;
+  $("setBack").onclick = () => ($("codingSet").hidden ? closeSettings() : showCodingSet(false));
   $("sSave").onclick = async () => {
     const secrets = readSettings();
     const langPrima = Iris.lang;
@@ -4732,6 +4829,64 @@ body.cod-win .cod{height:100vh}
     checkHealth(); setInterval(checkHealth, 15000);
     if (!settings.hermesUrl || !settings.hasHermesKey) { expand(); openSettings(); }
   })();
+
+  /* ---------- impostazioni: pagina Coding ed esporta/importa ---------- */
+  function fillCoding(s) {
+    const c = s.coding || {};
+    $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
+    $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
+  }
+  function showCodingSet(on) {
+    $("settings").querySelector(".set-body:not(#codingSet)").hidden = on; $("codingSet").hidden = !on;
+    $("settings").querySelector(".set-h b").textContent = T(on ? "Impostazioni Coding" : "Impostazioni");
+    if (on) ocState();
+  }
+  async function ocState() {
+    const st = await B.codingStatus();
+    $("cOcState").textContent = st.installed ? T("Versione {v} · scaricato", { v: st.version }) : T("Non ancora scaricato (circa 80 MB)");
+    $("cOcInstall").textContent = T(st.installed ? (st.version !== st.wanted ? "Aggiorna" : "Riscarica") : "Scarica");
+  }
+  $("sCodingOpen").onclick = () => showCodingSet(true);
+  $("cTest").onclick = async () => {
+    $("cTestRes").textContent = T("Provo…");
+    try {
+      const r = await B.codingTestLlama($("cUrl").value.trim());
+      $("cTestRes").textContent = T("Raggiungibile · modelli: {m}", { m: r.models.join(", ") || "—" });
+      const dl = $("cModels"); dl.textContent = ""; r.models.forEach((m) => { const o = document.createElement("option"); o.value = m; dl.append(o); });
+    } catch (e) { $("cTestRes").textContent = String(e); }
+  };
+  B.onOpencodeInstall((p) => { $("cOcBar").classList.add("show"); $("cOcState").textContent = p.msg || ""; if (p.frac != null) $("cOcProg").style.width = Math.round(p.frac * 100) + "%"; });
+  $("cOcInstall").onclick = async () => {
+    $("cOcInstall").disabled = true;
+    try { await B.codingInstall(); } catch (e) { $("cOcState").textContent = String(e); }
+    $("cOcInstall").disabled = false; $("cOcBar").classList.remove("show"); ocState();
+  };
+  $("sExport").onclick = async () => {
+    try { const r = await B.configExport($("sExpKeys").checked, $("sExpProj").checked); $("sCfgRes").textContent = T("Salvato in {p}", { p: r.path }); }
+    catch (e) { $("sCfgRes").textContent = String(e); }
+  };
+  $("sImportBtn").onclick = () => $("sImport").click();
+  $("sImport").onchange = async () => {
+    const f = $("sImport").files[0]; $("sImport").value = ""; if (!f) return;
+    const text = await f.text(), box = $("sImpBox"); box.textContent = "";
+    let pv; try { pv = await B.configPreview(text); } catch (e) { $("sCfgRes").textContent = String(e); return; }
+    const line = (t) => { const d = document.createElement("div"); d.className = "res"; d.textContent = t; box.append(d); };
+    line(T("Hermes: {u}", { u: pv.hermesUrl || "—" })); line(T("llama.cpp: {u}", { u: pv.llamaUrl || "—" })); line(T("Chiavi nel file: {n}", { n: pv.keys }));
+    const inputs = (pv.projects || []).map((p) => {
+      const l = document.createElement("label"); l.textContent = T("Dov'è «{n}» su questo PC? (vuoto = salta)", { n: p.name });
+      const i = document.createElement("input"); i.value = p.path; l.append(i); box.append(l); return [p.name, i];
+    });
+    const row = document.createElement("div"); row.className = "row2";
+    const ok = document.createElement("button"); ok.className = "btn ok"; ok.textContent = T("Importa");
+    const no = document.createElement("button"); no.className = "btn"; no.textContent = T("Annulla");
+    row.append(ok, no); box.append(row); box.hidden = false;
+    no.onclick = () => { box.hidden = true; };
+    ok.onclick = async () => {
+      const projects = inputs.map(([name, i]) => ({ name, path: i.value.trim() })).filter((p) => p.path);
+      try { await B.configImport(text, projects); settings = await B.getSettings(); saved(); openSettings(); $("sCfgRes").textContent = T("Configurazione importata"); }
+      catch (e) { $("sCfgRes").textContent = String(e); }
+    };
+  };
 
   /* ---------- sezione Coding: selettore Chat / Coding e finestra staccata ---------- */
   let codingMounted = false;

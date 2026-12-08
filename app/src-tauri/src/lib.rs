@@ -2,6 +2,7 @@
 //! L'interfaccia (app/ui) chiama i comandi qui sotto; gli eventi tornano con `emit`.
 
 mod coding;
+mod config_io;
 mod hermes;
 mod log;
 mod opencode;
@@ -43,6 +44,9 @@ fn get_settings(st: State<AppState>) -> Value {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, st: State<AppState>, settings: Settings, secrets: Secrets) -> Result<(), String> {
+    // l'elenco dei progetti lo cambia solo la sezione Coding: una finestra con una copia vecchia non lo cancella
+    let mut settings = settings;
+    settings.coding.projects = st.settings.lock().unwrap().coding.projects.clone();
     for (name, v) in [("hermes", &secrets.hermes_key), ("stt", &secrets.stt_key), ("tts", &secrets.tts_key)] {
         if let Some(v) = v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
             settings::set_secret(name, v)?;
@@ -753,7 +757,14 @@ pub fn run() {
             coding::coding_abort,
             coding::coding_diff,
             coding::coding_reply,
-            coding::coding_follow
+            coding::coding_follow,
+            coding::coding_add_project,
+            coding::coding_remove_project,
+            coding::coding_test_llama,
+            coding::open_coding_window,
+            coding::config_export,
+            coding::config_preview,
+            coding::config_import
         ])
         .build(tauri::generate_context!())
         .expect("errore all'avvio di Iris")

@@ -169,6 +169,23 @@
           </div>
         </section>
         <section>
+          <h3>Sezione Coding</h3>
+          <div class="pair">
+            <label class="chip"><input type="checkbox" id="sCodingOn"><span>Mostra la sezione Coding</span><i class="q" data-tip="Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.">?</i></label>
+            <button class="btn" id="sCodingOpen">Impostazioni Coding ›</button>
+          </div>
+        </section>
+        <section>
+          <h3>Configurazione <i class="q" data-tip="Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.">?</i></h3>
+          <div class="pair">
+            <label class="chip"><input type="checkbox" id="sExpKeys"><span>Includi le chiavi API</span></label>
+            <label class="chip"><input type="checkbox" id="sExpProj" checked><span>Includi progetti</span></label>
+          </div>
+          <div class="row2 wrap"><button class="btn" id="sExport">Esporta…</button><button class="btn" id="sImportBtn">Importa…</button><input type="file" id="sImport" accept=".json,application/json" hidden></div>
+          <span class="res" id="sCfgRes"></span>
+          <div class="imp" id="sImpBox" hidden></div>
+        </section>
+        <section>
           <h3>Debug e prove</h3>
           <div class="pair">
             <label class="chip"><input type="checkbox" id="sDebug"><span>Modalità debug</span><i class="q" data-tip="Registra nel log tutte le azioni, non solo gli errori. Il log non contiene mai le chiavi; il testo dei messaggi ci finisce solo con questa modalità accesa.">?</i></label>
@@ -188,6 +205,24 @@
           <p class="help">Iris Notch è un progetto indipendente: non è affiliato a Nous Research (Hermes Agent) né al progetto Piper. Il programma è fornito così com'è, senza garanzie.</p>
           </div>
         </details></section>
+      </div>
+      <div class="set-body" id="codingSet" hidden>
+        <section>
+          <h3>Modello</h3>
+          <div class="keyrow"><label>Indirizzo llama.cpp <i class="q" data-tip="Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.">?</i><input id="cUrl" placeholder="http://server:8080/v1"></label><button class="btn sm" id="cTest">Test</button></div>
+          <label>Modello<input id="cModel" list="cModels" placeholder="brain"></label><datalist id="cModels"></datalist>
+          <span class="res" id="cTestRes"></span>
+        </section>
+        <section>
+          <h3>OpenCode</h3>
+          <div class="row2"><span class="res" id="cOcState"></span><button class="btn" id="cOcInstall">Scarica</button></div>
+          <div class="bar-p" id="cOcBar"><div id="cOcProg"></div></div>
+          <label>Cartella progetti predefinita<input id="cDir" placeholder="D:\Progetti"></label>
+        </section>
+        <section>
+          <h3>Permessi</h3>
+          <p class="note">Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta.</p>
+        </section>
       </div>
       <div class="set-f"><button class="btn ok" id="sSave"><i data-i="check"></i>Salva</button><button class="btn sm undo" id="sUndo" title="Annulla le modifiche non salvate">Annulla</button><span class="ver"><span id="verTxt"></span><button class="newver" id="newVer" title="Apri la pagina della versione nuova su GitHub"></button></span></div>
     </div>
