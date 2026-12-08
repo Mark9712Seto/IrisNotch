@@ -111,6 +111,9 @@ pub async fn start_with(bin: &Path, dir: &Path, c: &Coding) -> Result<Server, St
     cmd.args(["serve", "--port", &port.to_string(), "--hostname", "127.0.0.1"])
         .env("OPENCODE_CONFIG", &cfg)
         .env("OPENCODE_SERVER_PASSWORD", &password)
+        // dati e stato separati da un eventuale OpenCode dell'utente: due processi sullo stesso database danno "database is locked"
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(|e| e.to_string())?)
         .stderr(log);
@@ -156,6 +159,22 @@ mod tests {
         assert!(t0.elapsed() < Duration::from_secs(15));
     }
 
+    /// un OpenCode già aperto dall'utente (o un secondo avvio) non deve far fallire il nostro: database separato
+    #[tokio::test]
+    #[ignore]
+    async fn two_servers_side_by_side() {
+        let bin = std::env::var("OPENCODE_BIN").expect("OPENCODE_BIN");
+        let a = std::env::temp_dir().join(format!("iris-two-a-{}", std::process::id()));
+        let b = std::env::temp_dir().join(format!("iris-two-b-{}", std::process::id()));
+        let c = Coding::default();
+        let d = std::env::temp_dir().join(format!("iris-two-d-{}", std::process::id()));
+        let e = std::env::temp_dir().join(format!("iris-two-e-{}", std::process::id()));
+        let (x, y, z, w) = tokio::join!(start_with(Path::new(&bin), &a, &c), start_with(Path::new(&bin), &b, &c), start_with(Path::new(&bin), &d, &c), start_with(Path::new(&bin), &e, &c));
+        assert!(z.is_ok() && w.is_ok(), "{:?} {:?}", z.err(), w.err());
+        assert!(x.is_ok(), "{:?}", x.err());
+        assert!(y.is_ok(), "{:?}", y.err());
+    }
+
     #[tokio::test]
     #[ignore]
     async fn start_real_server() {
@@ -171,5 +190,7 @@ mod tests {
             .await
             .unwrap();
         assert!(r.status().is_success());
+        // il database di questo OpenCode sta nella cartella di Iris, non in quella di un OpenCode installato a parte
+        assert!(dir.join("data").join("opencode").join("opencode.db").exists());
     }
 }
