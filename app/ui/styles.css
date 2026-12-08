@@ -413,3 +413,4 @@ body.cod-win .cod{height:100vh}
 .cod-prevbar input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12.5px;user-select:text}
 .cod-prevbar .btn{flex:none}
 .cod-preview iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+.island:not(.coding-mode) .coding-pane{display:none!important}

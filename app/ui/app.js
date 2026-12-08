@@ -1244,7 +1244,8 @@
   $("sUndo").onclick = closeSettings;
   // dopo un salvataggio (Salva, Test, Prova voce) non c'è più niente da annullare
   function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); renderCodingToggle(); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
-  $("setBtn").onclick = () => ($("settings").classList.contains("show") ? closeSettings() : openSettings());
+  // in modalità Coding l'ingranaggio apre direttamente le Impostazioni Coding
+  $("setBtn").onclick = () => { if ($("settings").classList.contains("show")) return closeSettings(); openSettings(); if (isl.classList.contains("coding-mode")) showCodingSet(true); };
   // il bordo si vede cambiare subito sulla tacca (si salva lasciando il cursore)
   // Dimensione: si vede subito; la posizione salvata (in px dell'app) si converte, così l'isola resta dov'era
   function setZoom(nz) {

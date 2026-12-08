@@ -420,6 +420,7 @@ body.cod-win .cod{height:100vh}
 .cod-prevbar input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12.5px;user-select:text}
 .cod-prevbar .btn{flex:none}
 .cod-preview iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+.island:not(.coding-mode) .coding-pane{display:none!important}
 
 </style>
 </head>
@@ -889,7 +890,7 @@ body.cod-win .cod{height:100vh}
     openLogs: async () => {},
     checkUpdate: async () => ({ available: false }),
     openLink: async (url) => window.open(url, "_blank"),
-    appInfo: async () => ({ version: "0.2.2", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
+    appInfo: async () => ({ version: "0.3.0", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
     localHealth: async () => ({ running: true, ultima_frase: { calcolo_s: 0.31, audio_s: 3.1 } }),
     saveIsland: async () => {},
     // sezione Coding (finto OpenCode)
