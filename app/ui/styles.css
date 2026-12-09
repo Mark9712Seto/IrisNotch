@@ -53,7 +53,19 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .status{position:absolute;left:102px;right:14px;top:0;line-height:46px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfd3e3;font-size:13px;opacity:0;transition:opacity .25s}
 .island.active.collapsed .status{opacity:1}
 .island.expanded .status{display:none}
-.head{display:none;position:absolute;left:138px;right:10px;top:0;height:52px;align-items:center;gap:4px;min-width:0}
+.head{display:none;position:absolute;left:10px;right:10px;top:0;height:52px;align-items:center;gap:4px;min-width:0}
+/* barra A: due metà uguali, in mezzo lo spazio degli occhi (122 px + respiro) */
+.hl,.hr{flex:1;min-width:0;display:flex;align-items:center;gap:4px}
+.hl{margin-right:75px}.hr{margin-left:75px;justify-content:flex-end}
+.cod-title{display:none;align-items:center;gap:7px;min-width:0;padding:0 6px;font-weight:600;font-size:13.5px;color:var(--fg)}
+.cod-title i{width:16px;height:16px;color:var(--accent);flex:none}
+.cod-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.island.coding-mode .cod-title{display:flex}
+.opt-menu{position:absolute;top:48px;right:10px;z-index:8;min-width:200px;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;
+  box-shadow:0 18px 40px rgba(0,0,0,.6);transform:translateY(-6px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.opt-menu.show{opacity:1;transform:none;pointer-events:auto}
+.opt-menu .it{min-height:36px;color:#d6dae8}.opt-menu .it i{width:16px;height:16px;color:var(--muted)}
+.opt-menu .it[hidden]{display:none}
 .island.expanded .head{display:flex}
 .island.expanded .bar{height:52px!important}
 /* titolo modificabile: prende esattamente il posto del testo, il riquadro lo disegna il bottone (niente salti) */
@@ -351,9 +363,11 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 /* ---------- sezione Coding ---------- */
 .modes{display:flex;background:#0d0e14;border:1px solid var(--line);border-radius:10px;padding:2px;margin-right:4px;flex:none}
 .modes[hidden]{display:none}
-.modes button{padding:4px 11px;border-radius:7px;color:var(--muted);font-size:12.5px}
+.modes button{width:30px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--muted)}
+.modes button i{width:15px;height:15px}
 .modes button.on{background:#26304d;color:var(--fg)}
 .island.coding-mode .sess-btn,.island.coding-mode #newBtn{display:none}
+.sess-btn{flex:0 1 auto}
 .coding-pane{display:none}
 .island.coding-mode .body>*:not(.coding-pane):not(.settings){display:none!important}
 .island.coding-mode .coding-pane{display:flex;flex:1;min-height:0;border-top:1px solid #12141d}
@@ -404,7 +418,7 @@ body.cod-win .cod{height:100vh}
 .settings .note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
 .imp{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d0e14}
 .imp[hidden],#codingSet[hidden],.set-body[hidden]{display:none}
-#popBtn[hidden]{display:none}
+
 .cod-window .cod-main{flex-direction:row}
 .cod-tabs{align-self:flex-start;margin-bottom:8px}
 .cod-preview{display:flex;flex-direction:column;gap:8px;height:calc(100% - 44px)}

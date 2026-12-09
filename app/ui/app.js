@@ -156,7 +156,7 @@
   function shape() {
     const b = border(), h = AH + 2 * b, R = bubble() ? h / 2 : Math.round(h * 0.55), ri = Math.max(0, R - b), e = $("eyes").style;
     isl.style.borderRadius = expanded ? (bubble() ? "26px" : "0 0 26px 26px") : bubble() ? `${R}px` : `0 0 ${R}px ${R}px`;
-    if (expanded) { e.left = "10px"; e.top = "13px"; e.borderRadius = "13px"; }
+    if (expanded) { e.left = `calc(50% - ${AW / 2}px)`; e.top = "13px"; e.borderRadius = "13px"; } // barra A: occhi al centro, nella tacca restano fermi sullo schermo
     else { e.left = b + "px"; e.top = b + "px"; e.borderRadius = bubble() ? `${ri}px` : `0 0 ${ri}px ${ri}px`; }
     // con la scritta ("Sto pensando…") gli occhi scivolano a sinistra: l'occhio sinistro parte a P dal bordo
     // (dentro l'area è a 46 px), la scritta subito dopo i puntini, e a destra resta lo stesso P
@@ -1427,6 +1427,7 @@
     EXP = coding ? EXP_CODING : EXP_CHAT;
     $("modeTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
     $("popBtn").hidden = !coding;
+    codTitle();
     if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
     if (expanded) place(true);
   }
@@ -1437,6 +1438,12 @@
     if (on && codingMounted) Iris.coding.reload();
   }
   $("modeTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+  function codTitle() { const p = Iris.coding.current(); $("codTitleTxt").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Coding"; }
+  document.addEventListener("iris-coding-project", codTitle);
+  // menu ⋯: nuova conversazione, apri in finestra, impostazioni; si chiude scegliendo o cliccando altrove
+  $("optBtn").onclick = (e) => { e.stopPropagation(); $("optMenu").classList.toggle("show"); };
+  $("optMenu").addEventListener("click", () => $("optMenu").classList.remove("show"));
+  document.addEventListener("pointerdown", (e) => { if (!$("optMenu").contains(e.target) && e.target !== $("optBtn") && !$("optBtn").contains(e.target)) $("optMenu").classList.remove("show"); });
   $("popBtn").onclick = () => B.openCodingWindow(Iris.coding.current()).catch((e) => B.log("errore", e));
   Iris.coding.onAttention((on) => {
     if (on) { setMode("coding"); setState("approval"); expand(); }

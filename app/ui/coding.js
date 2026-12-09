@@ -72,7 +72,7 @@
   /* ---------- progetti e sessioni ---------- */
 
   async function openProject(p) {
-    st.project = p; st.session = null; clearChat(); renderProjects();
+    st.project = p; st.session = null; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
     st.folder = await B().codingCheckFolder(p.path);
     renderBanner();
     if (!st.folder.ok || !st.ready) return;

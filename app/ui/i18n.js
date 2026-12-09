@@ -6,7 +6,7 @@
   const Iris = (window.Iris = window.Iris || {});
   const EN = {
     // barra, chat, menu
-    "Sessioni": "Sessions", "Nuova conversazione": "New conversation", "Tieni aperta": "Keep open", "Impostazioni": "Settings",
+    "Sessioni": "Sessions", "Nuova conversazione": "New conversation", "Tieni aperta": "Keep open", "Altro": "More", "Impostazioni": "Settings",
     "Fissate": "Pinned", "Dall'isola": "From the island", "Altre sessioni": "Other sessions", "Cerca nelle sessioni…": "Search sessions…",
     "Risposte a voce": "Spoken replies", "Scrivi a Iris…": "Write to Iris…", "Premi e parla": "Push to talk", "Invia": "Send", "Ferma": "Stop",
     "Risposte a voce: attive": "Spoken replies: on", "Risposte a voce: spente": "Spoken replies: off",
