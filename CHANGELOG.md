@@ -2,6 +2,10 @@
 
 *Italiano più sotto ↓*
 
+## v0.2.3 — 2026-12-09
+
+- **Fix: Iris didn't start on PCs without a video driver** (for example virtual machines): Windows reported `vulkan-1.dll was not found`. The installer now ships the Vulkan loader next to the program; without a GPU driver, local speech-to-text runs on the CPU.
+
 ## v0.2.2 — 2026-10-05
 
 - **Compact voice:** with the island closed, hold the shortcut and talk without opening the chat. The notch stretches just enough to show what it heard: Enter (or a tap of the shortcut) sends, Esc cancels, hold it again to redo. Approvals are asked right in the notch (Enter allows once, Esc denies, long commands scroll with the mouse wheel), and the reply shows up there too. Click the eyes to open the full chat. On by default; it can be turned off in Speech to text.
@@ -36,6 +40,10 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 ---
 
 ## Italiano
+
+### v0.2.3 — 09/12/2026
+
+- **Correzione: Iris non partiva sui PC senza driver video** (per esempio le macchine virtuali): Windows diceva `vulkan-1.dll was not found`. Ora l'installer mette il loader Vulkan accanto al programma; senza driver della scheda video, la trascrizione vocale locale usa la CPU.
 
 ### v0.2.2 — 05/10/2026
 
