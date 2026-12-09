@@ -40,8 +40,10 @@ jobs:
       - name: Test
         run: |
           python3 ../../tools/mock_hermes.py 8642 &
+          # OpenCode vero, stessa versione di opencode::VERSION, per le prove della sezione Coding
+          npm install --prefix /tmp/oc --no-save opencode-linux-x64@1.19.6
           sleep 1
-          MOCK_HERMES=http://127.0.0.1:8642 cargo test -- --include-ignored
+          MOCK_HERMES=http://127.0.0.1:8642 OPENCODE_BIN=/tmp/oc/node_modules/opencode-linux-x64/bin/opencode cargo test -- --include-ignored
 
   # programma per Windows: installer (.exe NSIS) e programma da solo
   windows:
