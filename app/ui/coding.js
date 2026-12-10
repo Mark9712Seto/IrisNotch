@@ -191,11 +191,10 @@
       if (i >= 0) { if (ev.type === "session.deleted") list.splice(i, 1); else list[i] = Object.assign({}, list[i], info); renderSessions(); }
     }
     if (ev.type === "iris.disconnected") { st.error = { kind: "retry", msg: T("Connessione con OpenCode persa") }; renderBanner(); return; }
-    if (!st.project || dir !== st.project.path) {
-      if (ev.type === "permission.asked") attentionCb(true); // un altro progetto aspetta te
+    if (!st.project || dir !== st.project.path || sid !== st.session) {
+      if (ev.type === "permission.asked") askElsewhere(dir, sid, ev.properties || {}); // un altro progetto o un'altra sessione aspetta te
       return;
     }
-    if (sid !== st.session) return;
     const p = ev.properties || {};
     switch (ev.type) {
       case "message.updated": addMsg(p.info); renderChat(); break;
@@ -299,6 +298,17 @@
     setBusy(true);
     try { await B().codingSend(st.project.path, st.session, text, att, model); }
     catch (e) { setBusy(false); showErr(e); }
+  }
+
+  // richiesta da un progetto o una sessione non aperti: si apre lì e la richiesta compare (la finestra staccata la lascia all'isola)
+  async function askElsewhere(dir, sid, perm) {
+    const p = ((settings && settings.coding.projects) || []).find((x) => x.path === dir);
+    if (opts0.session || !p || !sid || st.permission) return attentionCb(true);
+    try {
+      if (st.project && st.project.path === dir) await openSession(sid); else await openProject(p, sid);
+      if (st.session !== sid) return attentionCb(true);
+      st.permission = perm; renderPermission(); attentionCb(true, perm);
+    } catch (e) { showErr(e); attentionCb(true); }
   }
 
   async function answer(reply) {
