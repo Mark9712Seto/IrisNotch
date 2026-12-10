@@ -52,6 +52,8 @@
   const setTitle = (t) => { $("sessTitle").textContent = t; $("sessBtn").title = t; };
   const dlog = (msg) => { if (settings && settings.debug && B.log) B.log("debug", msg); };
   function setState(s, text) {
+    // finché una risposta (Chat o Coding) è in corso gli occhi non tornano a riposo: chiudere la voce o un via libera non li resetta
+    if (s === "idle" && (run || (Iris.coding && Iris.coding.busy))) s = run && run.tool ? "tool" : "thinking";
     if (isl.dataset.state !== s) dlog(`stato: ${s}${text ? " (" + text + ")" : ""}`);
     eyes.setState(s);
     isl.dataset.state = s;
