@@ -465,8 +465,13 @@ pub async fn open_coding_window(app: AppHandle, project: Option<String>) -> Resu
         Some(p) => format!("coding.html?project={}", urlencode(p)),
         None => "coding.html".into(),
     };
-    tauri::WebviewWindowBuilder::new(&app, "coding", tauri::WebviewUrl::App(url.into()))
-        .title("Iris · Coding")
+    let mut b = tauri::WebviewWindowBuilder::new(&app, "coding", tauri::WebviewUrl::App(url.into()));
+    // WebView2: tutte le finestre dell'app devono partire con gli stessi argomenti della principale,
+    // altrimenti la finestra nuova non riesce a creare il suo WebView e si richiude subito
+    if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
+        b = b.additional_browser_args(&args);
+    }
+    b.title("Iris · Coding")
         .inner_size(1100.0, 680.0)
         .min_inner_size(720.0, 420.0)
         .build()
