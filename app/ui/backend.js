@@ -98,6 +98,7 @@
     codingDiff: (dir, sessionId) => invoke("coding_diff", { dir, sessionId }),
     codingReply: (dir, requestId, reply) => invoke("coding_reply", { dir, requestId, reply }),
     codingTestLlama: (url) => invoke("coding_test_llama", { url }),
+    llamaStatus: () => invoke("llama_status"),
     codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
     codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
     codingNewProject: (input) => invoke("coding_new_project", { input }),

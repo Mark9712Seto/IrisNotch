@@ -756,6 +756,7 @@ pub fn run() {
             coding::coding_start,
             coding::coding_stop,
             coding::coding_check_folder,
+            coding::llama_status,
             coding::coding_sessions,
             coding::coding_create,
             coding::coding_messages,

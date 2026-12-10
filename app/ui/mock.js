@@ -142,6 +142,7 @@
   const ocMsgs = {}; // sessionID -> [{info, parts}]
   const ocDiff = {};
   const ocPending = {};
+  let mockGen = 0, mockGenS = 0;
   const ocEmit = (dir, type, properties) => emit("coding-event", { dir, event: { type, properties } });
   const DIFF = [
     { path: "src/auth/login.page.ts", status: "added", additions: 4, deletions: 0, patch: "@@ -0,0 +1,4 @@\n+export class LoginPage {\n+  user = '';\n+  password = '';\n+}" },
@@ -283,6 +284,8 @@
     codingProjectsDir: async () => settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris",
     codingNewProject: async (v) => { v = v.trim(); const full = /^([a-z]:[\\/]|\\\\|\/)/i.test(v); if (!full && /[\\/:*?"<>|]/.test(v)) throw L("Scrivi un nome oppure il percorso completo", "Type a name or a full path"); const path = full ? v : (settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris") + "\\" + v; const name = path.split(/[\\/]/).filter(Boolean).pop(); if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); return { name, path }; },
     codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
+    llamaStatus: async () => { const t = Date.now() / 1000, busy = Math.floor(t / 6) % 2 === 0; mockGen += busy ? 84 : 0; mockGenS += busy ? 2 : 0;
+      return { slots: [{ id: 0, ctx: 65536, busy, decoded: 120 }, { id: 1, ctx: 65536, busy: false, decoded: 0 }], metrics: { tokens_predicted_total: mockGen, tokens_predicted_seconds_total: mockGenS, prompt_tokens_total: 9000, prompt_seconds_total: 10, requests_processing: busy ? 1 : 0, requests_deferred: 0 } }; },
     codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
     onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),

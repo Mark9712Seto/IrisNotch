@@ -477,6 +477,47 @@ pub async fn coding_test_llama(url: String) -> Result<Value, String> {
     Ok(json!({ "ok": true, "models": models }))
 }
 
+/// stato del modello principale (llama.cpp): slot da /slots e contatori da /metrics (serve --metrics).
+/// La velocità "di adesso" la calcola l'interfaccia dalla differenza tra due letture.
+#[tauri::command]
+pub async fn llama_status(app: AppHandle) -> Result<Value, String> {
+    let c = coding_settings(&app);
+    let base = c.llama_url.trim_end_matches('/').trim_end_matches("/v1").to_string();
+    if base.is_empty() {
+        return Err("Indirizzo del modello vuoto".into());
+    }
+    let http = reqwest::Client::builder().timeout(Duration::from_secs(3)).build().map_err(|e| e.to_string())?;
+    // ?model= serve solo in modalità router; gli altri server lo ignorano
+    let q = format!("?model={}", c.model);
+    let get = |path: &str| http.get(format!("{base}{path}{q}")).send();
+    let slots = match get("/slots").await {
+        Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
+        Ok(_) => None,
+        Err(e) => return Err(format!("{base}: {e}")),
+    };
+    let metrics = match get("/metrics").await {
+        Ok(r) if r.status().is_success() => r.text().await.ok().map(|t| parse_metrics(&t)),
+        _ => None,
+    };
+    let slots: Vec<Value> = slots.and_then(|v| v.as_array().cloned()).unwrap_or_default().iter().map(|s| json!({
+        "id": s["id"], "ctx": s["n_ctx"], "busy": s["is_processing"].as_bool().unwrap_or(false),
+        "decoded": s["next_token"]["n_decoded"],
+    })).collect();
+    Ok(json!({ "slots": slots, "metrics": metrics }))
+}
+
+/// righe Prometheus `llamacpp:nome valore` (le altre e i commenti si saltano)
+fn parse_metrics(text: &str) -> HashMap<String, f64> {
+    text.lines()
+        .filter_map(|l| l.strip_prefix("llamacpp:"))
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            let (k, v) = (it.next()?, it.next()?.parse().ok()?);
+            Some((k.split('{').next()?.to_string(), v))
+        })
+        .collect()
+}
+
 /// una sessione staccata in una finestra sua: stile dell'app (barra disegnata da noi) ma si ridimensiona, si riduce
 /// nella barra delle applicazioni, si ingrandisce e si aggancia ai lati. Dentro si cambia progetto e sessione.
 /// Se la sessione è già in una finestra, si porta davanti quella.
@@ -714,5 +755,13 @@ mod tests {
         let c = check_folder(d.to_str().unwrap()).await;
         assert!(c.ok && c.git && !c.network);
         std::fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn metrics_parsed() {
+        let m = parse_metrics("# HELP x\nllamacpp:prompt_tokens_total 1200\nllamacpp:predicted_tokens_seconds 41.5\nllamacpp:requests_processing 1\nother 3\n");
+        assert_eq!(m["prompt_tokens_total"], 1200.0);
+        assert_eq!(m["predicted_tokens_seconds"], 41.5);
+        assert_eq!(m.len(), 3);
     }
 }

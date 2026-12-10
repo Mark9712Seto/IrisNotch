@@ -278,6 +278,36 @@
   }
   function endSpeech() { if (speech) { speech.sp.end(speech.text || ""); speech = null; } }
 
+  /* stato del modello (llama.cpp) sopra la chat: lavora / fermo, token/s in scrittura e in lettura del prompt, slot.
+     Si legge ogni 2 s solo mentre la vista Coding si vede. */
+  let mPrev = null, mLast = { gen: null, read: null }, mTimer = null;
+  function pollModel() {
+    clearInterval(mTimer);
+    mTimer = setInterval(async () => {
+      if (document.hidden || !root || !root.isConnected || (!root.offsetParent && opts0.layout !== "window") || !st.ready || !B().llamaStatus) return;
+      try { renderModelStat(await B().llamaStatus()); } catch (e) { renderModelStat(null, e); }
+    }, 2000);
+  }
+  const tps = (v) => (v == null ? "–" : Math.round(v));
+  function renderModelStat(r, err) {
+    const s = ui.stat; s.hidden = false; s.textContent = ""; s.classList.toggle("err", !r);
+    const dot = el("span", "dot");
+    if (!r) { s.append(dot, T("Modello non raggiungibile")); s.title = String(err || ""); return; }
+    const slots = r.slots || [], busy = slots.filter((x) => x.busy).length, m = r.metrics;
+    // velocità di adesso: differenza tra due letture dei contatori (le medie di llama.cpp sono dall'avvio)
+    const rate = (k, ks) => { const dt = m[ks] - (mPrev ? mPrev[ks] : m[ks]), dn = m[k] - (mPrev ? mPrev[k] : m[k]); return dt > 0 ? dn / dt : null; };
+    if (m) { const g = rate("tokens_predicted_total", "tokens_predicted_seconds_total"), p = rate("prompt_tokens_total", "prompt_seconds_total"); if (g != null) mLast.gen = g; if (p != null) mLast.read = p; mPrev = m; }
+    const work = busy || (m && m.requests_processing > 0);
+    s.classList.toggle("busy", !!work);
+    const bits = [work ? T("Lavora") : T("Fermo")];
+    if (m) bits.push(T("scrive {n} t/s", { n: tps(mLast.gen) }), T("legge {n} t/s", { n: tps(mLast.read) }));
+    if (m && m.requests_deferred > 0) bits.push(T("{n} in coda", { n: m.requests_deferred }));
+    if (slots.length) bits.push(T("slot {a}/{b}", { a: busy, b: slots.length }));
+    s.append(dot, bits.join(" · "));
+    s.title = slots.map((x) => T("Slot {i}: {s}, contesto {c}k, {d} token scritti", { i: x.id, s: x.busy ? T("in uso") : T("libero"), c: Math.round((x.ctx || 0) / 1024), d: x.decoded || 0 })).join("\n")
+      + (m ? "" : (slots.length ? "\n" : "") + T("Per i token/s avvia llama.cpp con --metrics (metrics = 1 nel preset)"));
+  }
+
   function showErr(e) { st.error = { kind: "info", msg: String(e) }; renderBanner(); }
 
   /* ---------- azioni ---------- */
@@ -380,6 +410,7 @@
     ui.perm = el("div", "card approval cod-perm");
     ui.diff = el("div", "cod-diff");
     const comp = el("div", "composer cod-comp");
+    ui.stat = el("div", "cod-stat"); ui.stat.hidden = true; pollModel();
     // permessi della sessione: icona (scudo = chiedi prima, fulmine = consenti tutto), spiegazione al passaggio del mouse
     ui.mode = el("button", "ic cod-mode");
     ui.mode.onclick = () => { st.allowAll = !st.allowAll; renderMode(); if (st.allowAll && st.permission) answer("once"); };
@@ -406,7 +437,7 @@
     comp.append(ui.mode, ui.attach, pick, ui.input, ui.model, ui.voice, ui.mic, ui.send, ui.stop);
 
     if (layout === "window") {
-      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, ui.files, comp);
+      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, ui.files, ui.stat, comp);
       const right = el("div", "cod-right");
       const tabs = el("div", "modes cod-tabs");
       const tFiles = el("button", "on", T("File")), tPrev = el("button", null, T("Anteprima"));
@@ -426,7 +457,7 @@
       right.append(tabs, ui.diff, ui.preview);
       main.append(col, right);
     } else {
-      main.append(ui.banner, ui.chat, ui.perm, ui.diff, ui.files, comp);
+      main.append(ui.banner, ui.chat, ui.perm, ui.diff, ui.files, ui.stat, comp);
     }
     root.append(side, main);
     renderMode();
