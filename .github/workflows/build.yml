@@ -28,7 +28,7 @@ jobs:
       run:
         working-directory: app/src-tauri
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Dipendenze di sistema
         run: |
           sudo apt-get update
@@ -58,8 +58,8 @@ jobs:
       CARGO_TARGET_DIR: C:\t
       VT_API_KEY: ${{ secrets.VT_API_KEY || secrets.VIRUSTOTAL }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -87,7 +87,7 @@ jobs:
           Write-Host "vulkan-1.dll da $dll"
       - run: npm ci
       - run: npx tauri build --config src-tauri/tauri.vulkan.conf.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Iris-Notch-Windows
           path: |
