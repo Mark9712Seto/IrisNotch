@@ -759,6 +759,8 @@ pub fn run() {
             coding::coding_reply,
             coding::coding_follow,
             coding::coding_add_project,
+            coding::coding_new_project,
+            coding::coding_projects_dir,
             coding::coding_remove_project,
             coding::coding_test_llama,
             coding::open_coding_window,

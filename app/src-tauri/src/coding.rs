@@ -330,6 +330,51 @@ pub fn coding_add_project(app: AppHandle, name: String, path: String) -> Result<
     save_projects(&app, list)
 }
 
+/// cartella dove nascono i progetti nuovi: quella scelta nelle impostazioni, altrimenti Documenti\Progetti Iris
+fn projects_base(app: &AppHandle) -> std::path::PathBuf {
+    let d = coding_settings(app).projects_dir;
+    if !d.trim().is_empty() {
+        return d.trim().into();
+    }
+    app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir()).join("Progetti Iris")
+}
+
+/// "nome" → cartella nuova dentro `base`; percorso completo (C:\…, \\nas\…, /…) → quella cartella
+fn resolve_project(base: &Path, input: &str) -> Result<std::path::PathBuf, String> {
+    let s = input.trim();
+    let b = s.as_bytes();
+    let full = Path::new(s).is_absolute() || s.starts_with("\\\\") || s.starts_with("//") || (b.len() > 2 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic());
+    if full {
+        return Ok(s.into());
+    }
+    if s.is_empty() || s == "." || s == ".." || s.chars().any(|c| "/\\:*?\"<>|".contains(c)) {
+        return Err(t("Scrivi un nome (senza / \\ : * ? \" < > |) oppure il percorso completo di una cartella", "Type a name (no / \\ : * ? \" < > |) or the full path of a folder"));
+    }
+    Ok(base.join(s))
+}
+
+#[tauri::command]
+pub fn coding_projects_dir(app: AppHandle) -> String {
+    projects_base(&app).to_string_lossy().into_owned()
+}
+
+/// crea (se manca) la cartella del progetto e lo aggiunge all'elenco; risponde con {name, path}
+#[tauri::command]
+pub async fn coding_new_project(app: AppHandle, input: String) -> Result<crate::settings::Project, String> {
+    let path = resolve_project(&projects_base(&app), &input)?;
+    let p = path.clone();
+    // su un NAS spento create_dir_all può restare appeso: stesso limite di 3 s del controllo cartelle
+    tokio::time::timeout(Duration::from_secs(3), tokio::task::spawn_blocking(move || std::fs::create_dir_all(&p)))
+        .await
+        .map_err(|_| t("La cartella non risponde (rete lenta o NAS spento?)", "The folder is not answering (slow network or NAS off?)"))?
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let path = path.to_string_lossy().into_owned();
+    let name = path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
+    coding_add_project(app, name.clone(), path.clone())?;
+    Ok(crate::settings::Project { name, path })
+}
+
 #[tauri::command]
 pub fn coding_remove_project(app: AppHandle, path: String) -> Result<(), String> {
     let list = coding_settings(&app).projects.into_iter().filter(|p| p.path != path).collect();
@@ -415,6 +460,20 @@ mod glue_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn project_paths() {
+        use super::resolve_project;
+        use std::path::Path;
+        let base = Path::new("/home/m/Progetti");
+        assert_eq!(resolve_project(base, " prova ").unwrap(), base.join("prova"));
+        assert_eq!(resolve_project(base, "/srv/app").unwrap(), Path::new("/srv/app"));
+        assert_eq!(resolve_project(base, "D:\\Lavoro\\app").unwrap(), Path::new("D:\\Lavoro\\app"));
+        assert_eq!(resolve_project(base, "\\\\nas\\progetti\\x").unwrap(), Path::new("\\\\nas\\progetti\\x"));
+        for bad in ["", "  ", "..", "a/b", "a\\b", "con:x", "che?"] {
+            assert!(resolve_project(base, bad).is_err(), "{bad:?} doveva essere rifiutato");
+        }
+    }
+
     use super::*;
 
     #[test]

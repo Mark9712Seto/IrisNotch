@@ -75,7 +75,7 @@
   /* ---------- progetti e sessioni ---------- */
 
   async function openProject(p) {
-    st.project = p; st.session = null; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
+    st.project = p; st.session = null; st.sessions = []; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
     st.folder = await B().codingCheckFolder(p.path);
     renderBanner();
     if (!st.folder.ok || !st.ready) return;
@@ -87,14 +87,28 @@
     } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
   }
 
+  // nome → cartella nuova nella cartella dei progetti; percorso completo → quella cartella (creata se manca)
+  const isFull = (v) => /^([a-z]:[\\/]|\\\\|\/)/i.test(v);
+  let base = "";
+  function hint() {
+    const v = ui.addPath.value.trim(), sep = base.includes("/") && !base.includes("\\") ? "/" : "\\";
+    ui.addHint.textContent = !v ? T("Nuove cartelle in: {d}", { d: base }) : isFull(v) ? T("Usa la cartella: {d}", { d: v }) : T("Crea la cartella: {d}", { d: base.replace(/[\\/]+$/, "") + sep + v });
+  }
   async function addProject() {
-    const path = (ui.addPath.value || "").trim();
-    if (!path) return;
-    const name = path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-    await B().codingAddProject(name, path);
+    const v = (ui.addPath.value || "").trim();
+    if (!v) return;
+    try {
+      const p = await B().codingNewProject(v);
+      settings = await B().getSettings();
+      ui.addPath.value = ""; ui.addRow.hidden = true;
+      await openProject(p);
+    } catch (e) { ui.addHint.textContent = String(e); ui.addHint.classList.add("err"); }
+  }
+  async function removeProject(p) {
+    await B().codingRemoveProject(p.path);
     settings = await B().getSettings();
-    ui.addPath.value = ""; ui.addRow.hidden = true;
-    await openProject({ name, path });
+    if (st.project && st.project.path === p.path) { st.project = null; st.session = null; st.sessions = []; st.folder = null; clearChat(); renderBanner(); }
+    renderProjects();
   }
 
   async function openSession(id) {
@@ -201,16 +215,20 @@
     const side = el("div", "cod-side");
     side.append(el("div", "cod-lbl", T("Progetti")));
     ui.projects = el("div", "cod-list"); side.append(ui.projects);
-    const add = el("button", "cod-add", "+ " + T("Aggiungi cartella"));
+    const add = el("button", "cod-add", "+ " + T("Nuovo progetto"));
     ui.addRow = el("div", "cod-addrow"); ui.addRow.hidden = true;
-    ui.addPath = el("input"); ui.addPath.placeholder = T("Incolla il percorso, es. D:\\Progetti\\app");
-    const ok = el("button", "btn sm ok", T("Aggiungi"));
-    ui.addRow.append(ui.addPath, ok);
-    add.onclick = () => { ui.addRow.hidden = !ui.addRow.hidden; ui.addPath.focus(); };
-    ok.onclick = addProject; ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); };
-    side.append(add, ui.addRow, el("div", "cod-lbl", T("Sessioni")));
-    ui.sessions = el("div", "cod-list"); side.append(ui.sessions);
-    const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; side.append(ns);
+    ui.addPath = el("input"); ui.addPath.placeholder = T("Nome, oppure percorso di una cartella");
+    const ok = el("button", "btn sm ok", T("Crea"));
+    ui.addHint = el("div", "cod-hint");
+    const line = el("div", "cod-addline"); line.append(ui.addPath, ok);
+    ui.addRow.append(line, ui.addHint);
+    add.onclick = async () => {
+      ui.addRow.hidden = !ui.addRow.hidden; if (ui.addRow.hidden) return;
+      base = await B().codingProjectsDir().catch(() => ""); ui.addHint.classList.remove("err"); hint(); ui.addPath.focus();
+    };
+    ok.onclick = addProject; ui.addPath.oninput = () => { ui.addHint.classList.remove("err"); hint(); };
+    ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); if (e.key === "Escape") ui.addRow.hidden = true; };
+    side.append(add, ui.addRow);
 
     const main = el("div", "cod-main");
     ui.banner = el("div", "cod-banner"); ui.banner.hidden = true;
@@ -261,17 +279,33 @@
     b.onclick = onclick; return b;
   }
 
+  // albero: ogni progetto con sotto le sue sessioni (solo quello aperto è espanso)
   function renderProjects() {
     if (!ui.projects) return;
     ui.projects.textContent = "";
-    ((settings && settings.coding && settings.coding.projects) || []).forEach((p) => ui.projects.append(item(p.name, null, st.project && st.project.path === p.path, () => openProject(p))));
+    const list = (settings && settings.coding && settings.coding.projects) || [];
+    if (!list.length) ui.projects.append(el("div", "cod-empty", T("Ancora nessun progetto.")));
+    list.forEach((p) => {
+      const open = !!(st.project && st.project.path === p.path);
+      const row = el("div", "cod-proj" + (open ? " open" : ""));
+      const b = el("button", "cod-item" + (open && !st.session ? " on" : ""));
+      b.title = p.path;
+      const txt = el("span", "cod-pt"); txt.append(el("b", null, p.name), el("small", null, p.path));
+      b.append(icon("right"), txt);
+      b.onclick = () => (open ? null : openProject(p));
+      const del = el("button", "cod-x"); del.title = T("Togli dall'elenco (la cartella resta sul disco)"); del.append(icon("x"));
+      del.onclick = (e) => { e.stopPropagation(); removeProject(p); };
+      row.append(b, del); ui.projects.append(row);
+      if (!open) return;
+      const sub = el("div", "cod-sess");
+      st.sessions.forEach((s) => sub.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
+      if (!st.sessions.length && st.folder && st.folder.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
+      const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; ns.disabled = !(st.folder && st.folder.ok && st.ready);
+      sub.append(ns); ui.projects.append(sub);
+    });
+    paint();
   }
-
-  function renderSessions() {
-    ui.sessions.textContent = "";
-    if (!st.sessions.length) ui.sessions.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
-    st.sessions.forEach((s) => ui.sessions.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
-  }
+  const renderSessions = renderProjects;
 
   function renderMode() { ui.mode.value = st.allowAll ? "all" : "ask"; }
 

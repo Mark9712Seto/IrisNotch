@@ -94,6 +94,8 @@
     codingTestLlama: (url) => invoke("coding_test_llama", { url }),
     codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
     codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
+    codingNewProject: (input) => invoke("coding_new_project", { input }),
+    codingProjectsDir: () => invoke("coding_projects_dir"),
     onCodingOpenProject: on("coding-open-project"),
     onCodingEvent: on("coding-event"),
     openCodingWindow: (project) => invoke("open_coding_window", { project: project || null }),

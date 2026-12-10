@@ -277,6 +277,8 @@
     codingDiff: async (dir, id) => ocDiff[id] || [],
     codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
     codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingProjectsDir: async () => settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris",
+    codingNewProject: async (v) => { v = v.trim(); const full = /^([a-z]:[\\/]|\\\\|\/)/i.test(v); if (!full && /[\\/:*?"<>|]/.test(v)) throw L("Scrivi un nome oppure il percorso completo", "Type a name or a full path"); const path = full ? v : (settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris") + "\\" + v; const name = path.split(/[\\/]/).filter(Boolean).pop(); if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); return { name, path }; },
     codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
     codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
