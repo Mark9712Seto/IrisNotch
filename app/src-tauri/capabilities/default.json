@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permessi della finestra dell'isola",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "windows": ["main", "coding-*"],
+  "permissions": ["core:default", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-internal-toggle-maximize", "core:window:allow-close", "core:window:allow-start-dragging"]
 }

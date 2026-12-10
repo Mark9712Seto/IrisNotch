@@ -8,6 +8,10 @@
   if (!T) { Iris.backend = Iris.mock; Iris.isTauri = false; return; }
 
   Iris.isTauri = true;
+  // niente menu del browser (Indietro, Aggiorna, Stampa…): resta solo nei campi di testo e sul testo selezionato, per copia e incolla
+  document.addEventListener("contextmenu", (e) => {
+    if (!e.target.closest("input, textarea, [contenteditable]") && !String(getSelection())) e.preventDefault();
+  });
   // ogni comando che fallisce finisce nel log (logs/iris.log nella cartella dell'app)
   const raw = T.core.invoke;
   const invoke = (cmd, args) => raw(cmd, args).catch((e) => {
@@ -76,5 +80,37 @@
     appInfo: () => invoke("app_info"),
     localHealth: () => invoke("tts_local_health"),
     saveIsland: (island) => invoke("save_island", { island }),
+    // sezione Coding (OpenCode)
+    codingStatus: () => invoke("opencode_status"),
+    codingInstall: () => invoke("opencode_install"),
+    onOpencodeInstall: on("opencode-install"),
+    codingStart: () => invoke("coding_start"),
+    codingStop: () => invoke("coding_stop"),
+    codingCheckFolder: (path) => invoke("coding_check_folder", { path }),
+    codingFollow: (dir) => invoke("coding_follow", { dir }),
+    codingSessions: (dir) => invoke("coding_sessions", { dir }),
+    codingCreate: (dir, title) => invoke("coding_create", { dir, title }),
+    codingRename: (dir, sessionId, title) => invoke("coding_rename", { dir, sessionId, title }),
+    codingDelete: (dir, sessionId) => invoke("coding_delete", { dir, sessionId }),
+    codingMessages: (dir, sessionId) => invoke("coding_messages", { dir, sessionId }),
+    codingSend: (dir, sessionId, text, files, model) => invoke("coding_send", { dir, sessionId, text, files: files && files.length ? files : null, model: model || null }),
+    codingAbort: (dir, sessionId) => invoke("coding_abort", { dir, sessionId }),
+    codingDiff: (dir, sessionId) => invoke("coding_diff", { dir, sessionId }),
+    codingReply: (dir, requestId, reply) => invoke("coding_reply", { dir, requestId, reply }),
+    codingTestLlama: (url) => invoke("coding_test_llama", { url }),
+    llamaStatus: () => invoke("llama_status"),
+    codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
+    codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
+    codingNewProject: (input) => invoke("coding_new_project", { input }),
+    codingProjectsDir: () => invoke("coding_projects_dir"),
+    onCodingEvent: on("coding-event"),
+    codingDetached: () => invoke("coding_detached"),
+    codingWindowSession: (session) => invoke("coding_window_session", { session }),
+    onCodingDetached: on("coding-detached"),
+    onWake: on("wake"),
+    openCodingWindow: (project, session) => invoke("open_coding_window", { project: project || null, session: session || null }),
+    configExport: (includeKeys, includeProjects) => invoke("config_export", { includeKeys, includeProjects }),
+    configPreview: (text) => invoke("config_preview", { text }),
+    configImport: (text, projects) => invoke("config_import", { text, projects }),
   };
 })();

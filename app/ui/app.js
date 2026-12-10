@@ -7,25 +7,7 @@
   const T = Iris.i18n.T;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  /* ---------- icone ---------- */
-  const ICONS = {
-    plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
-    pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
-    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-    send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
-    vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
-    voloff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
-    check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
-    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
-    tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
-  };
-  const icon = (n) => `<i data-i="${n}"><svg viewBox="0 0 24 24">${ICONS[n]}</svg></i>`;
-  function paintIcons(root) { root.querySelectorAll("i[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.i]}</svg>`; }); }
+  const paintIcons = Iris.paintIcons, icon = Iris.icon;
   paintIcons(document);
   /* Menu a tendina delle impostazioni con la stessa freccina di "Altre sessioni": a destra da chiusi, verso il basso aperti */
   document.querySelectorAll("#settings select").forEach((s) => {
@@ -66,8 +48,12 @@
   const toolName = (t) => T(TOOL_NAMES[t] || TOOL_NAMES[String(t).split(/[._]/)[0]] || String(t));
 
   // modalità debug: nel log tutte le azioni (gli errori ci vanno sempre)
+  // titolo della conversazione: se non ci sta, intero passandoci sopra col mouse
+  const setTitle = (t) => { $("sessTitle").textContent = t; $("sessBtn").title = t; };
   const dlog = (msg) => { if (settings && settings.debug && B.log) B.log("debug", msg); };
   function setState(s, text) {
+    // finché una risposta (Chat o Coding) è in corso gli occhi non tornano a riposo: chiudere la voce o un via libera non li resetta
+    if (s === "idle" && (run || (Iris.coding && Iris.coding.busy))) s = run && run.tool ? "tool" : "thinking";
     if (isl.dataset.state !== s) dlog(`stato: ${s}${text ? " (" + text + ")" : ""}`);
     eyes.setState(s);
     isl.dataset.state = s;
@@ -84,7 +70,8 @@
      La finestra di Windows la contiene con un margine trasparente per l'ombra; il programma la sposta in pixel fisici.
      In cima allo schermo è una tacca; tirata giù si stacca e diventa una bolla, riportata in cima torna tacca.
      Nel browser la pagina fa da schermo. */
-  const EXP = { w: 460, h: 580 };
+  const EXP_CHAT = { w: 460, h: 580 }, EXP_CODING = { w: 900, h: 560 };
+  let EXP = EXP_CHAT;
   const MARGIN = { top: { l: 24, r: 24, t: 0, b: 34 }, bubble: { l: 24, r: 24, t: 24, b: 34 } };
   const SNAP = 24; // sotto questa distanza dal bordo alto la bolla torna tacca
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -137,12 +124,12 @@
     }
     return { x: cl(cx - w / 2, 0, scr.w - w), y: 0, w, h };
   }
-  function expandedRect() {
-    const c = collapsedRect(), w = Math.min(EXP.w, scr.w), h = Math.min(EXP.h, scr.wh - 16);
+  function expandedRect(E = EXP) {
+    const c = collapsedRect(), w = Math.min(E.w, scr.w), h = Math.min(E.h, scr.wh - 16);
     if (bubble()) {
-      // si apre verso il lato dove c'è più spazio, partendo dall'angolo della bolla
-      const left = c.x + c.w / 2 < scr.w / 2, up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
-      return { x: cl(left ? c.x : c.x + c.w - w, scr.wx + 8, scr.wx + scr.ww - w - 8), y: cl(up ? c.y : c.y + c.h - h, scr.wy + 8, scr.wy + scr.wh - h - 8), w, h };
+      // occhi al centro (barra A): si apre dal centro della bolla verso destra e sinistra, in giù o in su dove c'è più spazio
+      const up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
+      return { x: cl(c.x + c.w / 2 - w / 2, scr.wx + 8, scr.wx + scr.ww - w - 8), y: cl(up ? c.y : c.y + c.h - h, scr.wy + 8, scr.wy + scr.wh - h - 8), w, h };
     }
     return { x: cl(c.x + c.w / 2 - w / 2, 0, scr.w - w), y: 0, w, h };
   }
@@ -173,13 +160,15 @@
   function shape() {
     const b = border(), h = AH + 2 * b, R = bubble() ? h / 2 : Math.round(h * 0.55), ri = Math.max(0, R - b), e = $("eyes").style;
     isl.style.borderRadius = expanded ? (bubble() ? "26px" : "0 0 26px 26px") : bubble() ? `${R}px` : `0 0 ${R}px ${R}px`;
-    if (expanded) { e.left = "10px"; e.top = "13px"; e.borderRadius = "13px"; }
-    else { e.left = b + "px"; e.top = b + "px"; e.borderRadius = bubble() ? `${ri}px` : `0 0 ${ri}px ${ri}px`; }
+    if (expanded) { e.left = `calc(50% - ${AW / 2}px)`; e.top = "13px"; e.borderRadius = "13px"; } // barra A: occhi al centro, nella tacca restano fermi sullo schermo
+    // chiusa gli occhi sono già al centro: stessa formula che da aperta, così aprendo e chiudendo non scivolano di lato
+    // (una transizione da "6px" a "50% - 61px" passa per valori sbagliati mentre la larghezza cambia)
+    else { e.left = `calc(50% - ${AW / 2}px)`; e.top = b + "px"; e.borderRadius = bubble() ? `${ri}px` : `0 0 ${ri}px ${ri}px`; }
     // con la scritta ("Sto pensando…") gli occhi scivolano a sinistra: l'occhio sinistro parte a P dal bordo
     // (dentro l'area è a 46 px), la scritta subito dopo i puntini, e a destra resta lo stesso P
     const P = b + 16;
     if (!expanded && isl.classList.contains("active")) e.left = P - 46 + "px";
-    if (!expanded && mini) { e.left = (miniSize().w - AW) / 2 + "px"; isl.style.borderRadius = bubble() ? "24px" : "0 0 24px 24px"; }
+    if (!expanded && mini) { isl.style.borderRadius = bubble() ? "24px" : "0 0 24px 24px"; }
     $("bar").style.height = h + "px"; isl.style.setProperty("--barh", h + "px");
     $("status").style.left = P + 62 + "px"; // spazio tra gli occhi (e i puntini) e la scritta $("status").style.right = "0"; $("status").style.lineHeight = h + "px";
   }
@@ -193,7 +182,10 @@
     const t = expanded ? expandedRect() : collapsedRect();
     cur = t;
     if (!Iris.isTauri) { win = { x: 0, y: 0 }; setIsland(t, anim); return; }
-    const w = winFor(union(collapsedRect(), expandedRect()));
+    // la finestra copre già anche l'isola Coding: passando Chat ↔ Coding non si ridimensiona e l'isola si anima
+    let all = union(collapsedRect(), expandedRect(EXP_CHAT));
+    if (settings.coding && settings.coding.enabled) all = union(all, expandedRect(EXP_CODING));
+    const w = winFor(all);
     const moved = w.x !== win.x || w.y !== win.y || w.w !== win.w || w.h !== win.h;
     if (moved) { await setWin(w); setIsland(t, false); } else setIsland(t, anim);
   }
@@ -252,8 +244,10 @@
   isl.addEventListener("pointerdown", async (e) => {
     if (e.button !== 0) return;
     const onEyes = $("eyes").contains(e.target);
-    if (expanded && !onEyes) return;
-    const d = (drag = { on: false, onEyes, inMini: $("mini").contains(e.target), sx: e.clientX, sy: e.clientY });
+    // da aperta si prende dalla barra in alto (occhi compresi: la barra sta sopra di loro), non da bottoni e menu
+    const onBar = expanded && $("bar").contains(e.target) && !e.target.closest("button, input, textarea");
+    if (expanded && !onEyes && !onBar) return;
+    const d = (drag = { on: false, onEyes, onBar, inMini: $("mini").contains(e.target), sx: e.clientX, sy: e.clientY });
     try { isl.setPointerCapture(e.pointerId); } catch (err) {}
     d.t = setTimeout(() => beginDrag(e), 280);
   });
@@ -263,8 +257,8 @@
     isl.classList.add("dragging");
     const p = await pointer(e);
     if (p.screen && p.screen.name !== undefined && p.screen.name !== scr.name) scr = p.screen;
-    if (expanded && pinned && Iris.isTauri) {
-      // aperta e fissata con la puntina: si sposta tutta l'isola aperta, senza richiuderla (come la bolla: dentro la pagina)
+    if (expanded && Iris.isTauri) {
+      // aperta: si sposta tutta l'isola aperta presa dalla barra, senza richiuderla (come la bolla: dentro la pagina)
       const c = collapsedRect();
       d.keep = true; d.off = { x: p.x - (c.x + c.w / 2), y: p.y - (c.y + c.h / 2) };
       d.grab = { x: p.x - cur.x, y: p.y - cur.y }; // dove l'hai presa, rispetto all'angolo dell'isola aperta
@@ -415,9 +409,9 @@
     if (!expanded) { clearTimeout(hoverT); expand(); }
     else if (d.onEyes) eyes.poke();
   }
-  /* Isola aperta lasciata dopo il trascinamento con la puntina: resta dove l'hai messa, spostata solo quanto
+  /* Isola aperta lasciata dopo il trascinamento dalla barra: resta dove l'hai messa, spostata solo quanto
      basta per stare dentro lo schermo (sopra la barra delle applicazioni). Si sceglie la tacca o la bolla
-     e il suo punto in modo che l'isola aperta torni proprio lì (si apre sempre da un angolo della bolla). */
+     e il suo punto in modo che l'isola aperta torni proprio lì (si apre dal centro della bolla). */
   function keepWhereDropped() {
     const r = cur, w = r.w, h = r.h;
     if (r.y < SNAP) {
@@ -427,9 +421,9 @@
     }
     I().mode = "bubble";
     const tx = cl(r.x, scr.wx + 8, scr.wx + scr.ww - w - 8), ty = cl(r.y, scr.wy + 8, scr.wy + scr.wh - h - 8);
-    const c = collapsedRect(), cw = c.w, ch = c.h;
-    const left = tx + cw / 2 < scr.w / 2, up = ty + ch / 2 < scr.wy + scr.wh / 2;
-    I().x = left ? tx + cw / 2 : tx + w - cw / 2;
+    const ch = collapsedRect().h;
+    const up = ty + ch / 2 < scr.wy + scr.wh / 2;
+    I().x = tx + w / 2;
     I().y = up ? ty + ch / 2 : ty + h - ch / 2;
   }
   /* Molla: l'isola va al suo posto passando un po' oltre e assestandosi. Si muove solo dentro la pagina
@@ -449,7 +443,7 @@
   $("pinBtn").onclick = () => { pinned = !pinned; $("pinBtn").classList.toggle("on", pinned); };
 
   /* gli occhi seguono il mouse (anche fuori dalla finestra: la posizione la dà il programma) */
-  function eyesCenter() { const r = cur || collapsedRect(), b = border(); return expanded ? { x: r.x + 10 + 61, y: r.y + 13 + 13 } : { x: r.x + b + 61, y: r.y + b + 13 }; }
+  function eyesCenter() { const r = cur || collapsedRect(), b = border(); return expanded ? { x: r.x + r.w / 2, y: r.y + 13 + 13 } : { x: r.x + b + 61, y: r.y + b + 13 }; }
   /* Come guarda il mouse: l'umore cambia ogni 2-6 minuti. "curioso" lo segue da lontano e con attenzione,
      "normale" come sempre, "distratto" lo guarda solo ogni tanto. */
   const UMORI = { curioso: { gain: 1.5, raggio: 1100, quota: 1 }, normale: { gain: 1, raggio: 700, quota: 1 }, distratto: { gain: 0.6, raggio: 400, quota: 0.25 } };
@@ -611,7 +605,7 @@
     try {
       await B.renameSession(id, title);
       const s = allSessions.find((x) => x.id === id); if (s) s.title = title;
-      if (session && session.id === id) { session.title = title; $("sessTitle").textContent = title; }
+      if (session && session.id === id) { session.title = title; setTitle(title); }
       renderMenu();
     } catch (e) { setState("error", T("Rinomina: {e}", { e: String(e.message || e) })); setTimeout(() => isl.dataset.state === "error" && setState("idle"), 3000); }
   }
@@ -672,14 +666,14 @@
     if (last && Date.now() / 1000 - (last.last_active || 0) < 6 * 3600) openSession(last); else showHello();
   }
   function showHello() {
-    session = null; $("sessTitle").textContent = T("Nuova conversazione");
+    session = null; setTitle(T("Nuova conversazione"));
     $("chat").innerHTML = `<div class="hello"><b>${T("Ciao! Come posso aiutarti?")}</b>${T("Scrivi qui sotto, oppure tieni premuto {k} e parla.", { k: `<b style="display:inline;font-size:inherit">${esc((settings && settings.shortcuts.ptt) || T("la scorciatoia"))}</b>` })}</div>`;
   }
   function newSession() { closeMenu(); showHello(); $("input").focus(); }
   async function openSession(s) {
     closeMenu(); if (!s) return;
     session = { id: s.id, title: s.title || s.preview || T("Senza titolo") };
-    $("sessTitle").textContent = session.title;
+    setTitle(session.title);
     $("chat").innerHTML = "";
     const msgs = await B.getMessages(s.id);
     for (const m of msgs) {
@@ -788,7 +782,7 @@
     lastSent = text;
     if (!session) {
       const s = await B.createSession();
-      session = { id: s.id, title: text.slice(0, 48) }; $("sessTitle").textContent = session.title;
+      session = { id: s.id, title: text.slice(0, 48) }; setTitle(session.title);
       mineIds.add(s.id); saveLocal(); dlog("sessione nuova dall'isola: " + s.id);
     }
     addMsg("user", text); scrollDown();
@@ -895,7 +889,13 @@
     scrollDown();
   }
   function hideApproval() { $("approval").classList.remove("show"); if (mini && mini.kind === "approval") hideMini(); }
+  let codingAp = false; // la tacca sta chiedendo un permesso per l'agente Coding, non per Hermes
   async function decide(choice) {
+    if (codingAp && miniAp()) {
+      codingAp = false; eyes.setState(choice === "deny" ? "sad" : "happy");
+      hideMini(); setState("thinking");
+      return Iris.coding.answer(choice);
+    }
     if (!run) return hideApproval();
     if (mini && mini.kind === "approval") eyes.setState(choice === "deny" ? "sad" : "happy");
     hideApproval(); setState("thinking");
@@ -1139,12 +1139,13 @@
     segnaVisto(); // la versione nuova l'hai vista: il pallino sull'icona sparisce
     setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); // per "Annulla": com'era all'apertura
     $("sZoom").value = String(zoom()); $("sLang").value = Iris.lang;
+    fillCoding(s); showCodingSet(false);
     const vol = Math.round((s.tts.volume != null ? s.tts.volume : 1) * 100); $("sVol").value = vol; $("sVolVal").textContent = vol + "%";
     $("sUrl").value = s.hermesUrl || ""; $("sKey").value = ""; $("sKey").placeholder = T(s.hasHermesKey ? "•••••••• salvata (scrivi per cambiarla)" : "incolla la chiave");
     seg("sSttMode", s.stt.mode, (v) => (s.stt.mode = v));
     $("sModel").value = s.stt.model; $("sUnload").value = String(s.stt.unloadMinutes);
     $("sSttType").value = s.stt.serverType; $("sSttUrl").value = s.stt.serverUrl || ""; $("sSttKey").value = ""; $("sSttKey").placeholder = s.stt.hasServerKey ? T("•••••••• salvata") : "";
-    $("sNoPreview").checked = !!s.stt.sendWithoutPreview; $("sCompact").checked = s.stt.compact !== false;
+    $("sNoPreview").checked = !!s.stt.sendWithoutPreview; $("sCompact").checked = s.stt.compact !== false; $("sWake").checked = !!s.stt.wake;
     $("sTtsAuto").checked = !!s.tts.auto; $("sChime").checked = !!s.tts.chime;
     seg("sTtsEngine", s.tts.engine, (v) => { s.tts.engine = v; if (v === "local") refreshLocal(); });
     $("lUnload").value = String(s.tts.unloadMinutes != null ? s.tts.unloadMinutes : 10);
@@ -1179,13 +1180,17 @@
     s.hermesUrl = $("sUrl").value.trim().replace(/\/+$/, "");
     s.stt.model = $("sModel").value; s.stt.unloadMinutes = +$("sUnload").value;
     s.stt.serverType = $("sSttType").value; s.stt.serverUrl = $("sSttUrl").value.trim().replace(/\/+$/, "");
-    s.stt.sendWithoutPreview = $("sNoPreview").checked; s.stt.compact = $("sCompact").checked;
+    s.stt.sendWithoutPreview = $("sNoPreview").checked; s.stt.compact = $("sCompact").checked; s.stt.wake = $("sWake").checked;
     s.tts.auto = $("sTtsAuto").checked; s.tts.chime = $("sChime").checked; s.tts.voice = $("sVoice").value;
     s.tts.serverUrl = $("sTtsUrl").value.trim().replace(/\/+$/, ""); s.tts.serverVoice = $("sTtsVoice").value.trim(); s.tts.rate = +$("sRate").value;
     if ($("lVoice").value) s.tts.localVoice = $("lVoice").value;
     s.tts.unloadMinutes = +$("lUnload").value;
     s.shortcuts.ptt = $("sPtt").value.trim() || "Ctrl+Alt+Space"; s.shortcuts.open = $("sOpen").value.trim() || "Ctrl+Alt+I";
     s.autostart = $("sAutostart").checked; s.debug = $("sDebug").checked;
+    s.coding.enabled = $("sCodingOn").checked; s.coding.llamaUrl = $("cUrl").value.trim().replace(/\/+$/, "");
+    s.coding.model = $("cModel").value.trim() || "brain"; s.coding.projectsDir = $("cDir").value.trim();
+    s.coding.models = [...$("cModelList").children].map((r) => ({ id: r.dataset.id, name: r.querySelector(".mn").value.trim(), url: r.querySelector(".mu").value.trim().replace(/\/+$/, ""), model: r.querySelector(".mm").value.trim() })).filter((m) => m.url && m.model);
+    s.coding.defaultModel = s.coding.models.some((m) => m.id === $("cDefault").value) ? $("cDefault").value : "iris";
     s.island.follow = $("sFollow").checked; if (!s.island.follow) eyes.lookAt(null);
     const ow = $("sOpenWhen").value; s.island.open = ow === "click" ? "click" : "hover"; if (ow !== "click") s.island.openDelay = +ow;
     s.island.closeDelay = +$("sCloseAfter").value;
@@ -1196,6 +1201,8 @@
     if ($("sKey").value) secrets.hermesKey = $("sKey").value;
     if ($("sSttKey").value) secrets.sttKey = $("sSttKey").value;
     if ($("sTtsKey").value) secrets.ttsKey = $("sTtsKey").value;
+    const mk = {}; [...$("cModelList").children].forEach((r) => { const k = r.querySelector(".mk").value.trim(); if (k) mk[r.dataset.id] = k; });
+    if (Object.keys(mk).length) secrets.modelKeys = mk;
     return secrets;
   }
   // compleanno: giorno e mese scelti da due tendine
@@ -1257,8 +1264,9 @@
   $("settings").addEventListener("click", (e) => { if (e.target.closest(".set-body .seg button")) markDirty(true); });
   $("sUndo").onclick = closeSettings;
   // dopo un salvataggio (Salva, Test, Prova voce) non c'è più niente da annullare
-  function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
-  $("setBtn").onclick = () => ($("settings").classList.contains("show") ? closeSettings() : openSettings());
+  function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); renderCodingToggle(); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
+  // in modalità Coding l'ingranaggio apre direttamente le Impostazioni Coding
+  $("setBtn").onclick = () => { if ($("settings").classList.contains("show")) return closeSettings(); openSettings(); if (isl.classList.contains("coding-mode")) showCodingSet(true); };
   // il bordo si vede cambiare subito sulla tacca (si salva lasciando il cursore)
   // Dimensione: si vede subito; la posizione salvata (in px dell'app) si converte, così l'isola resta dov'era
   function setZoom(nz) {
@@ -1274,7 +1282,7 @@
   $("sBorder").oninput = () => { settings.island.border = +$("sBorder").value; $("sBorderVal").textContent = settings.island.border + " px"; place(false); };
   $("sShowArea").onchange = () => isl.classList.toggle("show-area", $("sShowArea").checked);
   $("sIslCenter").onclick = async () => { Object.assign(settings.island, { mode: "top", x: null, y: null, screen: "" }); scr = Iris.isTauri ? zs(await B.screenInfo(null).catch(() => scr)) : scr; place(false); B.saveIsland(settings.island).catch(() => {}); };
-  $("setBack").onclick = closeSettings;
+  $("setBack").onclick = () => closeSettings();
   $("sSave").onclick = async () => {
     const secrets = readSettings();
     const langPrima = Iris.lang;
@@ -1357,6 +1365,7 @@
     applyZoom();
     await readScreen();
     renderTtsBtn();
+    renderCodingToggle();
     setState("idle");
     await place(false); autoGrow();
     eyes.setState("hello"); setTimeout(() => eyes.state === "hello" && eyes.setState("idle"), 2400);
@@ -1372,6 +1381,154 @@
     checkHealth(); setInterval(checkHealth, 15000);
     if (!settings.hermesUrl || !settings.hasHermesKey) { expand(); openSettings(); }
   })();
+
+  /* ---------- impostazioni: pagina Coding ed esporta/importa ---------- */
+  function fillCoding(s) {
+    const c = s.coding || {};
+    $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
+    $("cModelList").textContent = ""; (c.models || []).forEach(modelRow); fillDefault(c.defaultModel || "iris");
+    $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
+  }
+  // modelli in più: una riga per modello (nome, indirizzo, modello, chiave facoltativa)
+  function modelRow(m) {
+    const r = document.createElement("div"); r.className = "cmod"; r.dataset.id = m.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const inp = (cls, ph, v, type) => { const i = document.createElement("input"); i.className = cls; i.placeholder = ph; i.value = v || ""; if (type) i.type = type; i.oninput = () => fillDefault($("cDefault").value); return i; };
+    const x = document.createElement("button"); x.className = "ic"; x.title = T("Togli"); x.innerHTML = icon("x");
+    x.onclick = () => { r.remove(); fillDefault($("cDefault").value); markDirty(true); };
+    r.append(inp("mn", T("Nome (es. Modello grande)"), m.name), x, inp("mu", "https://…/v1", m.url), inp("mm", T("modello"), m.model), inp("mk", m.hasKey ? T("•••••••• salvata") : T("chiave (facoltativa)"), "", "password"));
+    $("cModelList").append(r);
+  }
+  function fillDefault(cur) {
+    const sel = $("cDefault"); sel.textContent = "";
+    const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
+    add("iris", T("Principale ({m})", { m: $("cModel").value.trim() || "brain" }));
+    [...$("cModelList").children].forEach((r) => add(r.dataset.id, r.querySelector(".mn").value.trim() || r.querySelector(".mm").value.trim() || T("Senza nome")));
+    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "iris";
+  }
+  $("cAddModel").onclick = () => { modelRow({}); fillDefault($("cDefault").value); markDirty(true); };
+  // impostazioni a schede: una sola pagina, le sezioni si mostrano per scheda (in Coding si apre sulla scheda Coding)
+  function showTab(t) {
+    $("setTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    $("settings").querySelectorAll(".set-body section[data-tab]").forEach((x) => (x.hidden = x.dataset.tab !== t));
+    $("settings").querySelector(".set-body").scrollTop = 0;
+    if (t === "coding") ocState();
+  }
+  function showCodingSet(on) { showTab(on ? "coding" : "hermes"); }
+  $("setTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => showTab(b.dataset.t)));
+  async function ocState() {
+    const st = await B.codingStatus();
+    $("cOcState").textContent = st.installed ? T("Versione {v} · scaricato", { v: st.version }) : T("Non ancora scaricato (circa 80 MB)");
+    $("cOcInstall").textContent = T(st.installed ? (st.version !== st.wanted ? "Aggiorna" : "Riscarica") : "Scarica");
+  }
+  $("cTest").onclick = async () => {
+    $("cTestRes").textContent = T("Provo…");
+    try {
+      const r = await B.codingTestLlama($("cUrl").value.trim());
+      $("cTestRes").textContent = T("Raggiungibile · modelli: {m}", { m: r.models.join(", ") || "—" });
+      const dl = $("cModels"); dl.textContent = ""; r.models.forEach((m) => { const o = document.createElement("option"); o.value = m; dl.append(o); });
+    } catch (e) { $("cTestRes").textContent = String(e); }
+  };
+  B.onOpencodeInstall((p) => { if (p.done) { $("cOcBar").classList.remove("show"); $("cOcInstall").disabled = false; return ocState().then(() => p.error && ($("cOcState").textContent = String(p.error))); } $("cOcBar").classList.add("show"); $("cOcState").textContent = p.msg || ""; if (p.frac != null) $("cOcProg").style.width = Math.round(p.frac * 100) + "%"; });
+  $("cOcInstall").onclick = async () => {
+    $("cOcInstall").disabled = true;
+    await B.codingInstall().catch(() => {}); // fine e errori arrivano con l'evento "done"
+  };
+  $("sExport").onclick = async () => {
+    try { const r = await B.configExport($("sExpKeys").checked, $("sExpProj").checked); $("sCfgRes").textContent = T("Salvato in {p}", { p: r.path }); }
+    catch (e) { $("sCfgRes").textContent = String(e); }
+  };
+  $("sImportBtn").onclick = () => $("sImport").click();
+  $("sImport").onchange = async () => {
+    const f = $("sImport").files[0]; $("sImport").value = ""; if (!f) return;
+    const text = await f.text(), box = $("sImpBox"); box.textContent = "";
+    let pv; try { pv = await B.configPreview(text); } catch (e) { $("sCfgRes").textContent = String(e); return; }
+    const line = (t) => { const d = document.createElement("div"); d.className = "res"; d.textContent = t; box.append(d); };
+    line(T("Hermes: {u}", { u: pv.hermesUrl || "—" })); line(T("llama.cpp: {u}", { u: pv.llamaUrl || "—" })); line(T("Chiavi nel file: {n}", { n: pv.keys }));
+    const inputs = (pv.projects || []).map((p) => {
+      const l = document.createElement("label"); l.textContent = T("Dov'è «{n}» su questo PC? (vuoto = salta)", { n: p.name });
+      const i = document.createElement("input"); i.value = p.path; l.append(i); box.append(l); return [p.name, i];
+    });
+    const row = document.createElement("div"); row.className = "row2";
+    const ok = document.createElement("button"); ok.className = "btn ok"; ok.textContent = T("Importa");
+    const no = document.createElement("button"); no.className = "btn"; no.textContent = T("Annulla");
+    row.append(ok, no); box.append(row); box.hidden = false;
+    no.onclick = () => { box.hidden = true; };
+    ok.onclick = async () => {
+      const projects = inputs.map(([name, i]) => ({ name, path: i.value.trim() })).filter((p) => p.path);
+      try { await B.configImport(text, projects); settings = await B.getSettings(); saved(); openSettings(); $("sCfgRes").textContent = T("Configurazione importata"); }
+      catch (e) { $("sCfgRes").textContent = String(e); }
+    };
+  };
+
+  /* ---------- sezione Coding: selettore Chat / Coding e finestra staccata ---------- */
+  let codingMounted = false;
+  function setMode(m) {
+    const coding = m === "coding";
+    $("modeTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+    if (coding === isl.classList.contains("coding-mode")) return;
+    const apply = () => {
+      isl.classList.toggle("coding-mode", coding);
+      EXP = coding ? EXP_CODING : EXP_CHAT;
+      $("popBtn").hidden = !coding;
+      codTitle();
+      if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
+    };
+    if (!expanded) return apply();
+    // il contenuto sfuma, l'isola cambia misura (transizione CSS), poi il contenuto nuovo riappare
+    isl.classList.add("mode-anim");
+    setTimeout(() => { apply(); place(true); setTimeout(() => isl.classList.remove("mode-anim"), 380); }, 130);
+  }
+  function renderCodingToggle() {
+    const on = !!(settings.coding && settings.coding.enabled);
+    $("modeTabs").hidden = !on;
+    if (!on && isl.classList.contains("coding-mode")) setMode("chat");
+    if (on && codingMounted) Iris.coding.reload();
+  }
+  $("modeTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+  function codTitle() { const p = Iris.coding.current(); $("codTitleTxt").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Coding"; }
+  document.addEventListener("iris-coding-project", codTitle);
+  // menu ⋯: nuova conversazione, apri in finestra, impostazioni; si chiude scegliendo o cliccando altrove
+  // stacca solo la sessione aperta in una finestra sua (una finestra per sessione)
+  $("popBtn").onclick = () => { const s = Iris.coding.session(); if (s) B.openCodingWindow(Iris.coding.current(), s).catch((e) => B.log("errore", e)); };
+  /* permesso chiesto dall'agente Coding: a isola chiusa si chiede nella tacca allungata (Sì / No), come in Chat;
+     a isola aperta, o se lo chiede un altro progetto, si apre il Coding con la scheda completa */
+  Iris.coding.onAttention((on, p) => {
+    if (on && p && !expanded && !run && !voiceMode) {
+      codingAp = true; setMode("coding"); Iris.tts.chime("attention");
+      const cmd = (p.patterns && p.patterns.length ? p.patterns.join("\n") : "") || "";
+      return miniApproval({ description: T("L'agente Coding vuole usare: {p}", { p: p.permission || "?" }), command: cmd });
+    }
+    if (on) { codingAp = false; setMode("coding"); setState("approval"); expand(); return; }
+    if (codingAp) { codingAp = false; if (miniAp()) hideMini(); }
+    if (isl.dataset.state === "approval") setState(Iris.coding.busy ? "thinking" : "idle");
+  });
+  /* parola di attivazione ("Iris…"): ascolta il programma; qui si mostra e si manda alla sezione giusta.
+     "Iris, coding …" va al Coding, "Iris, chat …" alla Chat, altrimenti alla sezione aperta in quel momento */
+  if (B.onWake) B.onWake((w) => {
+    const busyVoice = voiceMode && voiceMode !== "wake";
+    if (w.phase === "listening") { if (run || busyVoice) return; Iris.tts.stop(); voiceMode = "wake"; setState("listening", T("Ti ascolto…")); return; }
+    if (voiceMode === "wake") { voiceMode = null; setState("idle"); }
+    const text = (w.text || "").trim();
+    if (w.phase !== "command" || !text || busyVoice) return;
+    const coding = !!(settings.coding && settings.coding.enabled) && (w.target === "coding" || (w.target === "auto" && isl.classList.contains("coding-mode")));
+    const go = !!settings.stt.sendWithoutPreview;
+    if (coding) { setMode("coding"); expand(); return Iris.coding.prompt(text, go); }
+    setMode("chat");
+    if (run) return;
+    if (!expanded && settings.stt.compact !== false) return miniPreview(text, go);
+    expand();
+    if (go) return send(text);
+    $("input").value = text; autoGrow(); $("input").focus();
+  });
+  // gli occhi seguono anche il lavoro dell'agente Coding (pensa, usa uno strumento, scrive), come in Chat
+  Iris.coding.onActivity((s, tool) => {
+    if (run || voiceMode || isl.dataset.state === "approval") return; // una risposta della Chat o la voce hanno la precedenza
+    clearTimeout(doneTimer);
+    if (s === "tool") return setState("tool", T("Uso: {t}", { t: tool || "strumento" }));
+    if (s === "replying") return isl.dataset.state !== "replying" && setState("replying");
+    setState(s);
+    if (s === "done" || s === "error") doneTimer = setTimeout(() => { if (isl.dataset.state === s) setState("idle"); }, s === "done" ? 1500 : 3500);
+  });
 
   /* ---------- animazioni personali (cartella "animazioni", file .json) ---------- */
   let mie = [];

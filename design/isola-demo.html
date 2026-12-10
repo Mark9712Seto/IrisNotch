@@ -60,7 +60,19 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .status{position:absolute;left:102px;right:14px;top:0;line-height:46px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfd3e3;font-size:13px;opacity:0;transition:opacity .25s}
 .island.active.collapsed .status{opacity:1}
 .island.expanded .status{display:none}
-.head{display:none;position:absolute;left:138px;right:10px;top:0;height:52px;align-items:center;gap:4px;min-width:0}
+.head{display:none;position:absolute;left:10px;right:10px;top:0;height:52px;align-items:center;gap:4px;min-width:0}
+/* barra A: due metà uguali, in mezzo lo spazio degli occhi (122 px + respiro) */
+.hl,.hr{flex:1;min-width:0;display:flex;align-items:center;gap:4px}
+.hl{margin-right:75px}.hr{margin-left:75px;justify-content:flex-end}
+.cod-title{display:none;align-items:center;gap:7px;min-width:0;padding:0 6px;font-weight:600;font-size:13.5px;color:var(--fg)}
+.cod-title i{width:16px;height:16px;color:var(--accent);flex:none}
+.cod-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.island.coding-mode .cod-title{display:flex}
+.opt-menu{position:absolute;top:48px;right:10px;z-index:8;min-width:200px;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;
+  box-shadow:0 18px 40px rgba(0,0,0,.6);transform:translateY(-6px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.opt-menu.show{opacity:1;transform:none;pointer-events:auto}
+.opt-menu .it{min-height:36px;color:#d6dae8}.opt-menu .it i{width:16px;height:16px;color:var(--muted)}
+.opt-menu .it[hidden]{display:none}
 .island.expanded .head{display:flex}
 .island.expanded .bar{height:52px!important}
 /* titolo modificabile: prende esattamente il posto del testo, il riquadro lo disegna il bottone (niente salti) */
@@ -81,6 +93,8 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 
 .body{position:absolute;top:52px;left:0;right:0;bottom:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .2s}
 .island.expanded .body{opacity:1;pointer-events:auto;transition:opacity .25s .12s}
+.island.expanded.mode-anim .body,.island.expanded.mode-anim .head .hl{opacity:0;transition:opacity .12s}
+.head .hl{transition:opacity .25s}
 
 /* menu sessioni */
 .menu{position:absolute;top:2px;left:10px;right:10px;z-index:5;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;max-height:420px;overflow:auto;
@@ -188,6 +202,11 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .settings{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s var(--ease);z-index:6}
 .settings.show{transform:none}
 .set-h{display:flex;align-items:center;gap:6px;padding:0 10px 6px}
+.set-tabs{display:flex;gap:4px;padding:0 14px 10px;overflow-x:auto;flex:none;scrollbar-width:none}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:12.5px;transition:background .15s,color .15s}
+.set-tabs button:hover{color:var(--fg);background:var(--hover)}
+.set-tabs button.on{background:#26304d;border-color:#26304d;color:var(--fg)}
 .set-body{flex:1;overflow:auto;padding:0 16px 10px}
 section{border-top:1px solid #15171f;padding:10px 0 12px}
 section:first-child{border-top:0}
@@ -355,6 +374,96 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 .island.mini-ap .mini-q{color:#e3e7f2;font-size:12.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:6px}
 .island.mini-ap .mini-txt.code{font:12.5px/1.5 Consolas,ui-monospace,monospace;color:#fda4af;white-space:pre-wrap;word-break:break-word;border-left:2px solid var(--warn);padding-left:10px}
 
+/* ---------- sezione Coding ---------- */
+.modes{display:flex;background:#0d0e14;border:1px solid var(--line);border-radius:10px;padding:2px;margin-right:4px;flex:none}
+.modes[hidden]{display:none}
+.modes button{width:30px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--muted)}
+.modes button i{width:15px;height:15px}
+.modes button.on{background:#26304d;color:var(--fg)}
+.island.coding-mode .sess-btn,.island.coding-mode #newBtn{display:none}
+.sess-btn{flex:0 1 auto}
+.coding-pane{display:none}
+.island.coding-mode .body>*:not(.coding-pane):not(.settings){display:none!important}
+.island.coding-mode .coding-pane{display:flex;flex:1;min-height:0;border-top:1px solid #12141d}
+.cod{display:flex;min-height:0;flex:1}
+.cod-side{width:210px;flex:none;border-right:1px solid #12141d;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.cod-lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 6px 3px}
+.cod-list{display:flex;flex-direction:column;gap:2px}
+.cod-item{text-align:left;padding:7px 9px;border-radius:9px;color:#cfd3e3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cod-item:hover{background:var(--hover)}
+.cod-item.on{background:#171923;color:var(--fg)}
+.cod-item small{display:block;color:var(--muted);font-size:11px}
+.cod-add{text-align:left;padding:7px 9px;border-radius:9px;color:var(--muted);border:1px dashed #262a3a;margin-top:4px}
+.cod-add:hover{color:var(--fg)}
+.cod-addrow{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.cod-addline{display:flex;gap:6px}
+.cod-hint{font-size:11px;color:var(--muted);padding:0 4px;word-break:break-all;user-select:text}
+.cod-hint.err{color:var(--warn)}
+/* albero progetti → sessioni */
+.cod-proj{position:relative;display:flex}
+.cod-proj .cod-item{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding-right:28px}
+.cod-proj .cod-item>i{width:13px;height:13px;color:var(--muted);flex:none;transition:transform .2s var(--ease)}
+.cod-proj.open .cod-item>i{transform:rotate(90deg);color:var(--accent)}
+.cod-proj.open .cod-item{color:var(--fg)}
+.cod-pt{min-width:0;display:flex;flex-direction:column}
+.cod-pt b,.cod-pt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.cod-pt small{color:var(--muted);font-size:10.5px}
+.cod-x{position:absolute;right:4px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:var(--muted);opacity:0}
+.cod-x i{width:12px;height:12px}
+.cod-proj:hover .cod-x{opacity:1}.cod-x:hover{background:#23273a;color:#f87171}
+.cod-sess{display:flex;flex-direction:column;gap:2px;margin:1px 0 6px 14px;padding-left:8px;border-left:1px solid #1f2230}
+.cod-sess .cod-item{font-size:12.5px;padding:5px 8px}
+.cod-sess .cod-add{margin-top:2px;padding:5px 8px;font-size:12px}
+.cod-add:disabled{opacity:.4;cursor:default}
+.cod-addrow[hidden]{display:none}
+.cod-addrow input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12px;user-select:text}
+.cod-addrow .btn{flex:none}
+.cod-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.cod-work{flex:1;min-width:0;display:flex;flex-direction:column}
+.cod-right{width:44%;flex:none;border-left:1px solid #12141d;overflow-y:auto;padding:10px}
+.cod-banner{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:8px 10px;border-radius:11px;background:#121521;border:1px solid var(--line);font-size:12.5px;color:#cfd3e3}
+.cod-banner[hidden]{display:none}
+.cod-banner.warn{border-color:#5b2a33;background:rgba(251,113,133,.07)}
+.cod-banner span{flex:1}
+.cod-banner .btn{flex:none}
+.cod-banner .bar-p{display:block;flex:1}
+.cod .chat{min-height:0}
+.cod-empty{color:var(--muted);font-size:12.5px;padding:10px 6px}
+.cod-perm code{display:block;white-space:pre-wrap;margin:6px 0 8px;padding:7px 9px;border-radius:8px;background:#000;font-family:Consolas,ui-monospace,monospace;font-size:12.5px;user-select:text}
+.cod-diff{margin:0 12px 6px;max-height:34%;overflow-y:auto}
+.cod-window .cod-diff,.cod-right .cod-diff{margin:0;max-height:none}
+.cod-file{border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden}
+.cod-file summary{display:flex;gap:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;background:#0d0e14;list-style:none}
+.cod-path{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cod-file .add,.cod-patch .a{color:var(--ok)}
+.cod-file .del,.cod-patch .r{color:var(--warn)}
+.cod-patch{margin:0;padding:6px 0;font-family:Consolas,ui-monospace,monospace;font-size:12px;line-height:1.55;overflow-x:auto;user-select:text}
+.cod-patch div{padding:0 10px;white-space:pre}
+.cod-patch .a{background:rgba(74,222,128,.08)}
+.cod-patch .r{background:rgba(251,113,133,.1)}
+.cod-patch .h{color:var(--muted)}
+.cod-mode{align-self:center;color:var(--muted)}
+.cod-mode i{width:17px;height:17px}
+.cod-mode.all{color:#fbbf24;background:rgba(251,191,36,.1)}
+.cod-comp .mic.on{color:var(--warn)}
+.cod-comp [hidden]{display:none}
+/* finestra Coding staccata */
+body.cod-win{background:#000;height:100%;display:flex}
+body.cod-win .cod{height:100vh}
+.settings .note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
+.imp{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d0e14}
+.imp[hidden],.set-body[hidden],.set-body section[hidden]{display:none}
+
+.cod-window .cod-main{flex-direction:row}
+.cod-tabs{align-self:flex-start;margin-bottom:8px}
+.cod-preview{display:flex;flex-direction:column;gap:8px;height:calc(100% - 44px)}
+.cod-preview[hidden],.cod-diff[hidden]{display:none}
+.cod-prevbar{display:flex;gap:6px;align-items:center}
+.cod-prevbar input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12.5px;user-select:text}
+.cod-prevbar .btn{flex:none}
+.cod-preview iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+.island:not(.coding-mode) .coding-pane{display:none!important}
+
 </style>
 </head>
 <body>
@@ -365,10 +474,21 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     <div class="eyes" id="eyes"></div>
     <div class="status" id="status"></div>
     <div class="head">
-      <button class="sess-btn" id="sessBtn" title="Sessioni"><span id="sessTitle">Nuova conversazione</span><i data-i="down"></i></button>
-      <button class="ic" id="newBtn" title="Nuova conversazione"><i data-i="plus"></i></button>
-      <button class="ic" id="pinBtn" title="Tieni aperta"><i data-i="pin"></i></button>
-      <button class="ic" id="setBtn" title="Impostazioni"><i data-i="sliders"></i><span class="dot" id="updDot"></span></button>
+      <!-- barra A: titolo a sinistra, occhi al centro (li mette app.js), comandi a destra -->
+      <div class="hl">
+        <button class="sess-btn" id="sessBtn" title="Sessioni"><span id="sessTitle">Nuova conversazione</span><i data-i="down"></i></button>
+        <div class="cod-title" id="codTitle"><i data-i="code"></i><span id="codTitleTxt">Coding</span></div>
+      </div>
+      <div class="hr">
+        <div class="modes" id="modeTabs" hidden><button data-m="chat" class="on" title="Chat"><i data-i="chat"></i></button><button data-m="coding" title="Coding"><i data-i="code"></i></button></div>
+        <button class="ic" id="pinBtn" title="Tieni aperta"><i data-i="pin"></i></button>
+        <button class="ic" id="optBtn" title="Altro"><i data-i="dots"></i><span class="dot" id="updDot"></span></button>
+      </div>
+    </div>
+    <div class="opt-menu" id="optMenu">
+      <button class="it" id="newBtn"><i data-i="plus"></i><span>Nuova conversazione</span></button>
+      <button class="it" id="popBtn" hidden><i data-i="popout"></i><span>Apri in finestra</span></button>
+      <button class="it" id="setBtn"><i data-i="sliders"></i><span>Impostazioni</span></button>
     </div>
   </div>
 
@@ -394,6 +514,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     </div>
 
     <div class="chat" id="chat"></div>
+    <div class="coding-pane" id="codingPane"></div>
 
     <div class="card approval" id="approval">
       <div class="card-h"><i data-i="alert"></i><b>Iris chiede il via libera</b></div>
@@ -418,14 +539,15 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 
     <div class="settings" id="settings">
       <div class="set-h"><button class="ic" id="setBack"><i data-i="back"></i></button><b>Impostazioni</b></div>
+      <div class="set-tabs" id="setTabs"><button data-t="hermes">Hermes</button><button data-t="voce">Voce</button><button data-t="isola">Isola</button><button data-t="generale">Generale</button><button data-t="coding">Coding</button><button data-t="altro">Altro</button></div>
       <div class="set-body">
-        <section>
+        <section data-tab="hermes">
           <h3>Hermes</h3>
           <label>Indirizzo<input id="sUrl" placeholder="http://indirizzo-di-hermes:8642"></label>
           <div class="keyrow"><label>Chiave API <i class="q" data-tip="Si incolla una volta. Viene salvata nel Gestore credenziali di Windows, mai in un file, e non si rivede.">?</i><input id="sKey" type="password" autocomplete="off"></label><button class="btn sm" id="sTest" title="Prova la connessione con Hermes">Test</button></div>
           <span class="res" id="sTestRes"></span>
         </section>
-        <section>
+        <section data-tab="voce">
           <h3>Voce → testo</h3>
           <div class="seg" id="sSttMode"><button data-v="local">Sul mio PC</button><button data-v="server">Server Whisper</button></div>
           <div data-show="local">
@@ -447,7 +569,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
             <label data-show="local">Libera la scheda video dopo <i class="q" data-tip="Se non parli per questo tempo, il modello di trascrizione esce dalla memoria della scheda video. Alla volta dopo si ricarica da solo in un paio di secondi. «Mai» lo tiene sempre pronto.">?</i><select id="sUnload"><option value="2">2 minuti fermo</option><option value="10">10 minuti fermo</option><option value="30">30 minuti fermo</option><option value="0">mai</option></select></label>
           </div>
         </section>
-        <section>
+        <section data-tab="voce">
           <h3>Testo → voce</h3>
           <label>Volume della voce: <b id="sVolVal">100%</b> <i class="q" data-tip="Quanto forte parla Iris (e quanto forte suona l'avviso di arrivo). Cambia subito: alla fine del cursore senti un piccolo suono di prova.">?</i><input type="range" id="sVol" min="0" max="100" step="5"></label>
           <div class="pair">
@@ -479,7 +601,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
             <label data-show="local">Spegni la voce dopo <i class="q" data-tip="Se non la usi per questo tempo, la voce locale si spegne e libera la memoria della scheda video (circa 2,5 GB). Alla frase dopo si riaccende da sola, con qualche secondo di attesa. «Mai» la tiene sempre pronta.">?</i><select id="lUnload"><option value="2">2 minuti fermo</option><option value="10">10 minuti fermo</option><option value="30">30 minuti fermo</option><option value="0">mai</option></select></label>
           </div>
         </section>
-        <section>
+        <section data-tab="isola">
           <h3>Isola <i class="q" data-tip="Per spostarla tienila premuta e trascinala. Tirata giù dal bordo si stacca e diventa una bolla, anche su un altro schermo; riportata in cima torna tacca. Da aperta si prende dagli occhi.">?</i></h3>
           <div class="row2 two">
             <label>Si apre<select id="sOpenWhen">
@@ -495,14 +617,14 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
             <button class="btn" id="sIslCenter">Rimettila al centro</button>
           </div>
         </section>
-        <section>
+        <section data-tab="isola">
           <h3>Scorciatoie <i class="q" data-tip="Clicca nel campo e premi la combinazione di tasti che vuoi usare: si scrive da sola. Serve almeno un tasto tra Ctrl, Alt, Shift e Win (oppure un tasto F1-F24). Esc annulla.">?</i></h3>
           <div class="row2 two">
             <label>Premi e parla<input id="sPtt" class="keycap" readonly placeholder="Clicca e premi i tasti"></label>
             <label>Apri l'isola<input id="sOpen" class="keycap" readonly placeholder="Clicca e premi i tasti"></label>
           </div>
         </section>
-        <section>
+        <section data-tab="generale">
           <h3>Generale</h3>
           <div class="pair">
             <label>Lingua <i class="q" data-tip="Lingua dell'app, delle voci locali e della trascrizione. Cambiandola l'app si ricarica.">?</i><select id="sLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
@@ -516,7 +638,39 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
             <label>Dimensione <i class="q" data-tip="Ingrandisce o rimpicciolisce tutta l'app insieme: isola, occhi, chat e impostazioni, a piccoli passi da −3 a +4 (0 è la grandezza normale). Si vede subito; si tiene con Salva.">?</i><select id="sZoom"><option value="0.85">−3 · la più piccola</option><option value="0.9">−2</option><option value="0.95">−1</option><option value="1">0 · normale</option><option value="1.05">+1</option><option value="1.1">+2</option><option value="1.2">+3</option><option value="1.3">+4 · la più grande</option></select></label>
           </div>
         </section>
-        <section>
+        <section data-tab="coding">
+          <h3>Sezione Coding</h3>
+          <div class="pair">
+            <label class="chip"><input type="checkbox" id="sCodingOn"><span>Mostra la sezione Coding</span><i class="q" data-tip="Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.">?</i></label>
+          </div>
+        </section>
+        <section data-tab="coding">
+          <h3>Modello</h3>
+          <div class="keyrow"><label>Indirizzo llama.cpp <i class="q" data-tip="Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.">?</i><input id="cUrl" placeholder="http://server:8080/v1"></label><button class="btn sm" id="cTest">Test</button></div>
+          <label>Modello<input id="cModel" list="cModels" placeholder="brain"></label><datalist id="cModels"></datalist>
+          <span class="res" id="cTestRes"></span>
+        </section>
+        <section data-tab="coding">
+          <h3>OpenCode</h3>
+          <div class="row2"><span class="res" id="cOcState"></span><button class="btn" id="cOcInstall">Scarica</button></div>
+          <div class="bar-p" id="cOcBar"><div id="cOcProg"></div></div>
+          <label>Cartella progetti predefinita<input id="cDir" placeholder="D:\Progetti"></label>
+        </section>
+        <section data-tab="coding">
+          <h3>Permessi</h3>
+          <p class="note">Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. L'icona a scudo accanto alla chat passa a «Consenti tutto» (fulmine), solo per la sessione aperta.</p>
+        </section>
+        <section data-tab="altro">
+          <h3>Configurazione <i class="q" data-tip="Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.">?</i></h3>
+          <div class="pair">
+            <label class="chip"><input type="checkbox" id="sExpKeys"><span>Includi le chiavi API</span></label>
+            <label class="chip"><input type="checkbox" id="sExpProj" checked><span>Includi progetti</span></label>
+          </div>
+          <div class="row2 wrap"><button class="btn" id="sExport">Esporta…</button><button class="btn" id="sImportBtn">Importa…</button><input type="file" id="sImport" accept=".json,application/json" hidden></div>
+          <span class="res" id="sCfgRes"></span>
+          <div class="imp" id="sImpBox" hidden></div>
+        </section>
+        <section data-tab="altro">
           <h3>Debug e prove</h3>
           <div class="pair">
             <label class="chip"><input type="checkbox" id="sDebug"><span>Modalità debug</span><i class="q" data-tip="Registra nel log tutte le azioni, non solo gli errori. Il log non contiene mai le chiavi; il testo dei messaggi ci finisce solo con questa modalità accesa.">?</i></label>
@@ -527,7 +681,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
           <div class="row2 wrap"><button class="btn" id="aOpen">Cartella</button><button class="btn" id="aReload">Ricarica</button><button class="btn" id="aTry">Prova le mie</button></div>
           <pre class="logbox" id="sLog"></pre>
         </section>
-        <section class="about"><details>
+        <section class="about" data-tab="altro"><details>
           <summary><h3>Informazioni</h3><span class="about-name">Iris Notch <span id="aboutVer"></span> · Variety Project</span><i data-i="right" class="chev"></i></summary>
           <div class="about-body">
           <p class="help">© 2026 Variety Project. Gratis da usare, modificare e condividere per scopi non commerciali (licenza PolyForm Noncommercial 1.0.0). Venderlo o usarlo in un prodotto a pagamento richiede il nostro permesso.</p>
@@ -553,7 +707,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   const Iris = (window.Iris = window.Iris || {});
   const EN = {
     // barra, chat, menu
-    "Sessioni": "Sessions", "Nuova conversazione": "New conversation", "Tieni aperta": "Keep open", "Impostazioni": "Settings",
+    "Sessioni": "Sessions", "Nuova conversazione": "New conversation", "Tieni aperta": "Keep open", "Altro": "More", "Impostazioni": "Settings",
     "Fissate": "Pinned", "Dall'isola": "From the island", "Altre sessioni": "Other sessions", "Cerca nelle sessioni…": "Search sessions…",
     "Risposte a voce": "Spoken replies", "Scrivi a Iris…": "Write to Iris…", "Premi e parla": "Push to talk", "Invia": "Send", "Ferma": "Stop",
     "Risposte a voce: attive": "Spoken replies: on", "Risposte a voce: spente": "Spoken replies: off",
@@ -657,6 +811,35 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     "Apri / chiudi": "Open / close", "Tieni premuto: parla": "Hold: talk", "Chiedi il meteo": "Ask the weather", "Azione con via libera": "Action with approval",
     "Hermes irraggiungibile": "Hermes unreachable", "Easter egg": "Easter egg",
     "Che tempo fa domani a Roma?": "What's the weather tomorrow in Rome?", "Segna nel budget la bolletta della luce": "Add the electricity bill to the budget",
+    // sezione Coding
+    "Aggiungi cartella": "Add folder", "Aggiungi la cartella di un progetto per iniziare.": "Add a project folder to start.", "Aggiungi": "Add",
+    "Ancora nessuna sessione.": "No sessions yet.", "Anteprima": "Preview", "Apri": "Open",
+    "Cartella di rete: funziona, ma è più lenta (npm install, letture di molti file).": "Network folder: it works, but it's slower (npm install, reading many files).",
+    "Chiedi prima": "Ask first", "Consenti tutto": "Allow all", "Consenti una volta": "Allow once", "Chiudi": "Close", "Errore": "Error",
+    "Connessione con OpenCode persa": "Lost connection to OpenCode", "File modificati · {n}": "Changed files · {n}", "File": "Files",
+    "Incolla il percorso, es. D:\\Progetti\\app": "Paste the path, e.g. D:\\Projects\\app", "Installa": "Install",
+    "L'anteprima apre solo indirizzi http:// o https://": "The preview only opens http:// or https:// addresses",
+    "Nessun file modificato in questa sessione.": "No files changed in this session.", "Nuova sessione": "New session",
+    "OpenCode non è partito: {e}": "OpenCode didn't start: {e}", "Per usare il Coding serve OpenCode (circa 80 MB).": "Coding needs OpenCode (about 80 MB).",
+    "Permessi di questa sessione": "Permissions for this session", "Progetti": "Projects", "Ricarica": "Reload", "Riprova": "Retry",
+    "Scarico OpenCode…": "Downloading OpenCode…", "Scrivi cosa deve fare nel progetto…": "Tell it what to do in the project…", "Vuole il tuo permesso": "It needs your permission",
+    "Chiavi nel file: {n}": "Keys in the file: {n}", "Configurazione importata": "Configuration imported",
+    "Dov'è «{n}» su questo PC? (vuoto = salta)": "Where is “{n}” on this PC? (empty = skip)", "Hermes: {u}": "Hermes: {u}", "Importa": "Import",
+    "Non ancora scaricato (circa 80 MB)": "Not downloaded yet (about 80 MB)", "Provo…": "Testing…", "Raggiungibile · modelli: {m}": "Reachable · models: {m}",
+    "Salvato in {p}": "Saved to {p}", "Riscarica": "Download again", "Versione {v} · scaricato": "Version {v} · downloaded", "llama.cpp: {u}": "llama.cpp: {u}",
+    "Impostazioni Coding": "Coding settings", "Impostazioni Coding ›": "Coding settings ›", "Sezione Coding": "Coding section",
+    "Mostra la sezione Coding": "Show the Coding section", "Configurazione": "Configuration", "Includi le chiavi API": "Include API keys", "Includi progetti": "Include projects",
+    "Esporta…": "Export…", "Importa…": "Import…", "Modello": "Model", "Indirizzo llama.cpp": "llama.cpp address", "Cartella progetti predefinita": "Default projects folder",
+    "Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.": "Allow all: runs commands without asking, only in this session. Click to go back to Ask first.",
+    "Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).": "Ask first: terminal commands wait for your OK. Click for Allow all (this session only).",
+    "Nuovo progetto": "New project", "Nome, oppure percorso di una cartella": "Name, or path of a folder", "Crea": "Create",
+    "Nuove cartelle in: {d}": "New folders in: {d}", "Usa la cartella: {d}": "Uses the folder: {d}", "Crea la cartella: {d}": "Creates the folder: {d}",
+    "Togli dall'elenco (la cartella resta sul disco)": "Remove from the list (the folder stays on disk)", "Ancora nessun progetto.": "No projects yet.",
+    "Permessi": "Permissions", "Apri in finestra": "Open in window",
+    "Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.": "Projects with OpenCode, kept apart from the Hermes chat. When off, it disappears from the island and OpenCode is never downloaded or started.",
+    "Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.": "Move your settings to another PC with a file. API keys go in only if you tick the box: keep the file safe.",
+    "Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.": "OpenAI-compatible server, ending in /v1. Use the same model as Hermes: llama.cpp keeps one loaded at a time.",
+    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. L'icona a scudo accanto alla chat passa a «Consenti tutto» (fulmine), solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. The shield icon next to the chat switches to “Allow all” (lightning bolt), only for the open session.",
   };
   let lang = "it";
   function T(s, vars) {
@@ -691,6 +874,36 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   // l'ultima lingua usata vale da subito, prima che arrivino le impostazioni (che poi la confermano)
   let cached = null; try { cached = localStorage.getItem("irisLang"); } catch (e) {}
   Iris.i18n.setLang(new URLSearchParams(location.search).get("lang") || cached || "it");
+})();
+
+</script>
+<script>
+/* Icone a tratto (SVG) condivise da isola e finestra Coding: <i data-i="nome"></i> */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
+    pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    redo: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', popout: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>', bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>', dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+    vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+    voloff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
+    check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+    tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  };
+  const icon = (n) => `<i data-i="${n}"><svg viewBox="0 0 24 24">${ICONS[n]}</svg></i>`;
+  function paintIcons(root) { root.querySelectorAll("i[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.i]}</svg>`; }); }
+  Iris.paintIcons = paintIcons;
+  Iris.icon = icon;
 })();
 
 </script>
@@ -2376,7 +2589,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   const Iris = (window.Iris = window.Iris || {});
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const now = () => Date.now() / 1000;
-  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [] };
+  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [] };
   const emit = (name, p) => listeners[name].forEach((cb) => cb(p));
   // lingua della demo: ?lang=en|it nell'indirizzo, poi l'ultima scelta, poi quella del browser
   const LANG = (() => {
@@ -2398,6 +2611,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     debug: false,
     islandSessions: [],
     pinnedLocal: [],
+    coding: { enabled: true, llamaUrl: "http://192.168.41.100:8080/v1", model: "brain", projectsDir: "D:\\Progetti", projects: [{ name: "hub-assistant", path: "D:\\Progetti\\hub-assistant" }, { name: "irisnotch", path: "\\\\nas\\progetti\\irisnotch" }] },
   };
   let modelDownloaded = true;
   let localInstalled = true, oldQwenMb = 0;
@@ -2505,6 +2719,62 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   const PHRASES = LANG === "en" ? ["What's the weather tomorrow in Rome?", "Add the October electricity bill to the budget", "Set the AC to twenty-four degrees"] : ["Che tempo fa domani a Roma?", "Segna nel budget la bolletta della luce di ottobre", "Abbassa il condizionatore a ventiquattro gradi"];
   let phraseN = 0;
 
+
+  /* ---------- finto OpenCode per la sezione Coding ---------- */
+  let ocInstalled = true, ocSeq = 0, codingCalls = 0;
+  const ocId = (p) => p + "_" + (++ocSeq).toString(36) + Math.random().toString(36).slice(2, 6);
+  const ocSessions = {}; // dir -> [session]
+  const ocMsgs = {}; // sessionID -> [{info, parts}]
+  const ocDiff = {};
+  const ocPending = {};
+  const ocEmit = (dir, type, properties) => emit("coding-event", { dir, event: { type, properties } });
+  const DIFF = [
+    { path: "src/auth/login.page.ts", status: "added", additions: 4, deletions: 0, patch: "@@ -0,0 +1,4 @@\n+export class LoginPage {\n+  user = '';\n+  password = '';\n+}" },
+    { path: "src/app.routes.ts", status: "modified", additions: 2, deletions: 1, patch: "@@ -12,4 +12,5 @@\n export const routes = [\n   { path: '', component: Home },\n-  { path: '**', redirectTo: '' },\n+  { path: 'login', component: LoginPage },\n+  { path: '**', redirectTo: 'login' },\n ];" },
+  ];
+  function ocPart(dir, sid, mid, part) {
+    const m = ocMsgs[sid].find((x) => x.info.id === mid);
+    const i = m.parts.findIndex((p) => p.id === part.id);
+    if (i >= 0) m.parts[i] = part; else m.parts.push(part);
+    ocEmit(dir, "message.part.updated", { part });
+  }
+  async function ocRun(dir, sid, text) {
+    const u = { id: ocId("msg"), sessionID: sid, role: "user" };
+    ocMsgs[sid].push({ info: u, parts: [] });
+    ocEmit(dir, "message.updated", { info: u });
+    ocPart(dir, sid, u.id, { id: ocId("prt"), messageID: u.id, sessionID: sid, type: "text", text });
+    ocEmit(dir, "session.status", { sessionID: sid, status: { type: "busy" } });
+    const a = { id: ocId("msg"), sessionID: sid, role: "assistant" };
+    ocMsgs[sid].push({ info: a, parts: [] });
+    ocEmit(dir, "message.updated", { info: a });
+    await sleep(700);
+    ocPart(dir, sid, a.id, { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "read", state: { status: "completed", input: { filePath: "src/users/users.service.ts" } } });
+    await sleep(700);
+    ocPart(dir, sid, a.id, { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "write", state: { status: "completed", input: { filePath: "src/auth/login.page.ts" } } });
+    ocDiff[sid] = [DIFF[0]];
+    ocEmit(dir, "session.diff", { sessionID: sid, diff: ocDiff[sid] });
+    await sleep(700);
+    const t = { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "text", text: "" };
+    for (const w of L("Ho creato la pagina e aggiunto la rotta. Per firmare i token serve una libreria.", "I created the page and added the route. Signing tokens needs a library.").split(" ")) {
+      t.text += (t.text ? " " : "") + w; ocPart(dir, sid, a.id, Object.assign({}, t)); await sleep(60);
+    }
+    const tool = { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "bash", state: { status: "running", input: { command: "npm install jsonwebtoken" } } };
+    ocPart(dir, sid, a.id, tool);
+    const req = { id: ocId("per"), sessionID: sid, permission: "bash", patterns: ["npm install jsonwebtoken"], metadata: {}, always: [] };
+    ocPending[req.id] = { dir, sid, aid: a.id, tool };
+    ocEmit(dir, "permission.asked", req);
+  }
+  async function ocAfterReply(id, reply) {
+    const p = ocPending[id]; if (!p) return; delete ocPending[id];
+    const { dir, sid, aid, tool } = p;
+    ocEmit(dir, "permission.replied", { sessionID: sid, requestID: id, reply });
+    await sleep(500);
+    ocPart(dir, sid, aid, Object.assign({}, tool, { state: { status: reply === "reject" ? "error" : "completed", input: tool.state.input } }));
+    if (reply !== "reject") { ocDiff[sid] = DIFF; ocEmit(dir, "session.diff", { sessionID: sid, diff: DIFF }); }
+    ocPart(dir, sid, aid, { id: ocId("prt"), messageID: aid, sessionID: sid, type: "text", text: reply === "reject" ? L("Ok, non installo niente. Ti lascio la pagina pronta.", "Ok, nothing installed. The page is ready.") : L("Fatto: libreria installata e login collegato.", "Done: library installed and login wired up.") });
+    ocEmit(dir, "session.idle", { sessionID: sid });
+  }
+
   Iris.mock = {
     getSettings: async () => JSON.parse(JSON.stringify(settings)),
     saveSettings: async (s, secrets) => {
@@ -2574,9 +2844,36 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     openLogs: async () => {},
     checkUpdate: async () => ({ available: false }),
     openLink: async (url) => window.open(url, "_blank"),
-    appInfo: async () => ({ version: "0.2.2", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
+    appInfo: async () => ({ version: "0.3.0", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
     localHealth: async () => ({ running: true, ultima_frase: { calcolo_s: 0.31, audio_s: 3.1 } }),
     saveIsland: async () => {},
+    // sezione Coding (finto OpenCode)
+    codingStatus: async () => ({ installed: ocInstalled, version: ocInstalled ? "1.19.6" : null, wanted: "1.19.6" }),
+    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } emit("opencode-install", { frac: null, msg: L("Estraggo OpenCode…", "Extracting OpenCode…") }); await sleep(300); ocInstalled = true; emit("opencode-install", { done: true, error: null }); },
+    codingStart: async () => { codingCalls++; await sleep(300); },
+    codingStop: async () => {},
+    codingCheckFolder: async (path) => { codingCalls++; await sleep(120); return { ok: true, network: /^(\\\\|\/\/)/.test(path), git: true, error: null }; },
+    codingFollow: async () => {},
+    codingSessions: async (dir) => { codingCalls++; return (ocSessions[dir] || []).slice(); },
+    codingCreate: async (dir, title) => { const s = { id: ocId("ses"), title, directory: dir, time: { updated: Date.now() } }; (ocSessions[dir] = ocSessions[dir] || []).unshift(s); ocMsgs[s.id] = []; return s; },
+    codingMessages: async (dir, id) => JSON.parse(JSON.stringify(ocMsgs[id] || [])),
+    codingSend: async (dir, id, text) => { ocRun(dir, id, text); },
+    codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
+    codingDiff: async (dir, id) => ocDiff[id] || [],
+    codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
+    codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingProjectsDir: async () => settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris",
+    codingNewProject: async (v) => { v = v.trim(); const full = /^([a-z]:[\\/]|\\\\|\/)/i.test(v); if (!full && /[\\/:*?"<>|]/.test(v)) throw L("Scrivi un nome oppure il percorso completo", "Type a name or a full path"); const path = full ? v : (settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris") + "\\" + v; const name = path.split(/[\\/]/).filter(Boolean).pop(); if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); return { name, path }; },
+    codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
+    codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
+    onCodingEvent: (cb) => listeners["coding-event"].push(cb),
+    onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
+    // nella demo la "finestra" è una pagina a parte (window.open spesso è bloccato): si torna indietro col pulsante in alto
+    openCodingWindow: async (project) => { location.assign("coding.html" + (project ? "?project=" + encodeURIComponent(project) : "")); },
+    configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),
+    configPreview: async (text) => { const f = JSON.parse(text); if (f.version !== 1 || f.app !== "iris-notch") throw new Error(L("File non valido", "Invalid file")); return { hermesUrl: f.settings.hermesUrl, llamaUrl: f.settings.coding && f.settings.coding.llamaUrl, keys: Object.keys(f.secrets || {}).length, projects: f.projects || [] }; },
+    configImport: async () => {},
+    _codingCalls: () => codingCalls,
     // solo demo: simula la scorciatoia "premi e parla"
     _ptt: (down) => emit("ptt", down ? "pressed" : "released"),
     _setReachable: null,
@@ -2663,6 +2960,32 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     appInfo: () => invoke("app_info"),
     localHealth: () => invoke("tts_local_health"),
     saveIsland: (island) => invoke("save_island", { island }),
+    // sezione Coding (OpenCode)
+    codingStatus: () => invoke("opencode_status"),
+    codingInstall: () => invoke("opencode_install"),
+    onOpencodeInstall: on("opencode-install"),
+    codingStart: () => invoke("coding_start"),
+    codingStop: () => invoke("coding_stop"),
+    codingCheckFolder: (path) => invoke("coding_check_folder", { path }),
+    codingFollow: (dir) => invoke("coding_follow", { dir }),
+    codingSessions: (dir) => invoke("coding_sessions", { dir }),
+    codingCreate: (dir, title) => invoke("coding_create", { dir, title }),
+    codingMessages: (dir, sessionId) => invoke("coding_messages", { dir, sessionId }),
+    codingSend: (dir, sessionId, text) => invoke("coding_send", { dir, sessionId, text }),
+    codingAbort: (dir, sessionId) => invoke("coding_abort", { dir, sessionId }),
+    codingDiff: (dir, sessionId) => invoke("coding_diff", { dir, sessionId }),
+    codingReply: (dir, requestId, reply) => invoke("coding_reply", { dir, requestId, reply }),
+    codingTestLlama: (url) => invoke("coding_test_llama", { url }),
+    codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
+    codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
+    codingNewProject: (input) => invoke("coding_new_project", { input }),
+    codingProjectsDir: () => invoke("coding_projects_dir"),
+    onCodingOpenProject: on("coding-open-project"),
+    onCodingEvent: on("coding-event"),
+    openCodingWindow: (project) => invoke("open_coding_window", { project: project || null }),
+    configExport: (includeKeys, includeProjects) => invoke("config_export", { includeKeys, includeProjects }),
+    configPreview: (text) => invoke("config_preview", { text }),
+    configImport: (text, projects) => invoke("config_import", { text, projects }),
   };
 })();
 
@@ -2846,6 +3169,412 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 
 </script>
 <script>
+/* Sezione Coding: progetti (cartelle), sessioni e chat con OpenCode, permessi e diff.
+   La stessa interfaccia vive in due posti: compatta dentro l'isola e completa nella finestra "coding".
+   Tutto il testo che arriva dal modello entra come textContent, mai come HTML. */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const T = (s, v) => (Iris.i18n ? Iris.i18n.T(s, v) : s);
+  const B = () => Iris.backend;
+
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const icon = (name) => { const i = el("i"); i.dataset.i = name; return i; };
+  const paint = () => Iris.paintIcons && Iris.paintIcons(root);
+  const sessionOf = (ev) => { const p = ev.properties || {}; return p.sessionID || (p.info && p.info.sessionID) || (p.part && p.part.sessionID) || null; };
+
+  let root = null, layout = "compact", settings = null, attentionCb = () => {};
+  const st = {
+    project: null, // {name, path}
+    folder: null, // esito del controllo cartella
+    sessions: [],
+    session: null, // id
+    allowAll: false, // "Consenti tutto": solo per la sessione aperta, mai salvato
+    busy: false,
+    msgs: new Map(), // messageID -> {role, parts: Map(partID -> part)}
+    order: [],
+    permission: null, // richiesta in attesa per la sessione aperta
+    diff: [],
+    error: null,
+    installing: null,
+    ready: false,
+  };
+  const ui = {};
+
+  /* ---------- avvio ---------- */
+
+  let opts0 = {};
+  async function mount(r, opts) {
+    opts0 = opts || {};
+    root = r; layout = (opts && opts.layout) || "compact";
+    root.classList.add("cod", "cod-" + layout);
+    build();
+    B().onCodingEvent(onEvent);
+    B().onOpencodeInstall((p) => {
+      if (!p.done) { st.installing = p; renderBanner(); return; }
+      st.installing = null; // fine scaricamento, anche se l'ha avviato un'altra vista (Impostazioni)
+      if (p.error) { st.error = { kind: "install", msg: String(p.error) }; renderBanner(); } else reload();
+    });
+    if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
+    await reload();
+  }
+
+  async function reload() {
+    settings = await B().getSettings();
+    const c = settings.coding || {};
+    renderProjects();
+    if (!c.enabled) return;
+    const status = await B().codingStatus();
+    if (!status.installed) { st.error = { kind: "install", msg: T("Per usare il Coding serve OpenCode (circa 80 MB).") }; renderBanner(); return; }
+    try { await B().codingStart(); st.ready = true; st.error = null; }
+    catch (e) { st.error = { kind: "retry", msg: T("OpenCode non è partito: {e}", { e }) }; }
+    renderBanner();
+    const wanted = opts0.project && (c.projects || []).find((x) => x.path === opts0.project);
+    const first = st.project || wanted || (c.projects || [])[0];
+    if (st.ready && first) await openProject(first);
+  }
+
+  async function install() {
+    st.installing = { msg: T("Scarico OpenCode…"), frac: 0 }; renderBanner();
+    await B().codingInstall().catch(() => {}); // barra, errore e ripartenza li gestisce l'evento "done"
+  }
+
+  /* ---------- progetti e sessioni ---------- */
+
+  async function openProject(p) {
+    st.project = p; st.session = null; st.sessions = []; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
+    st.folder = await B().codingCheckFolder(p.path);
+    renderBanner();
+    if (!st.folder.ok || !st.ready) return;
+    try {
+      await B().codingFollow(p.path);
+      st.sessions = await B().codingSessions(p.path);
+      renderSessions();
+      if (st.sessions[0]) await openSession(st.sessions[0].id);
+    } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
+  }
+
+  // nome → cartella nuova nella cartella dei progetti; percorso completo → quella cartella (creata se manca)
+  const isFull = (v) => /^([a-z]:[\\/]|\\\\|\/)/i.test(v);
+  let base = "";
+  function hint() {
+    const v = ui.addPath.value.trim(), sep = base.includes("/") && !base.includes("\\") ? "/" : "\\";
+    ui.addHint.textContent = !v ? T("Nuove cartelle in: {d}", { d: base }) : isFull(v) ? T("Usa la cartella: {d}", { d: v }) : T("Crea la cartella: {d}", { d: base.replace(/[\\/]+$/, "") + sep + v });
+  }
+  async function addProject() {
+    const v = (ui.addPath.value || "").trim();
+    if (!v) return;
+    try {
+      const p = await B().codingNewProject(v);
+      settings = await B().getSettings();
+      ui.addPath.value = ""; ui.addRow.hidden = true;
+      await openProject(p);
+    } catch (e) { ui.addHint.textContent = String(e); ui.addHint.classList.add("err"); }
+  }
+  async function removeProject(p) {
+    await B().codingRemoveProject(p.path);
+    settings = await B().getSettings();
+    if (st.project && st.project.path === p.path) { st.project = null; st.session = null; st.sessions = []; st.folder = null; clearChat(); renderBanner(); }
+    renderProjects();
+  }
+
+  async function openSession(id) {
+    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode();
+    const list = await B().codingMessages(st.project.path, id);
+    (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
+    renderChat();
+    await refreshDiff();
+  }
+
+  async function newSession() {
+    if (!st.project) return;
+    const s = await B().codingCreate(st.project.path, T("Nuova sessione"));
+    st.sessions.unshift(s); await openSession(s.id);
+  }
+
+  /* ---------- eventi ---------- */
+
+  function onEvent({ dir, event: ev }) {
+    const sid = sessionOf(ev);
+    if (ev.type === "iris.disconnected") { st.error = { kind: "retry", msg: T("Connessione con OpenCode persa") }; renderBanner(); return; }
+    if (!st.project || dir !== st.project.path) {
+      if (ev.type === "permission.asked") attentionCb(true); // un altro progetto aspetta te
+      return;
+    }
+    if (sid !== st.session) return;
+    const p = ev.properties || {};
+    switch (ev.type) {
+      case "message.updated": addMsg(p.info); renderChat(); break;
+      case "message.part.updated": setPart(p.part); renderChat(); break;
+      case "message.part.delta": appendDelta(p); renderChat(); break;
+      case "permission.asked":
+        if (st.allowAll) { B().codingReply(dir, p.id, "once").catch(showErr); break; }
+        st.permission = p; renderPermission(); attentionCb(true); break;
+      case "permission.replied":
+        if (st.permission && st.permission.id === (p.requestID || p.permissionID || p.id)) { st.permission = null; renderPermission(); attentionCb(false); }
+        break;
+      case "session.status": setBusy(!!(p.status && p.status.type === "busy")); break;
+      case "session.idle": setBusy(false); refreshDiff(); break;
+      case "session.diff": st.diff = p.diff || st.diff; renderDiff(); break;
+      case "session.error": showErr((p.error && (p.error.data && p.error.data.message || p.error.name)) || T("Errore")); setBusy(false); break;
+    }
+  }
+
+  function addMsg(info) {
+    if (!info || !info.id) return;
+    if (!st.msgs.has(info.id)) { st.msgs.set(info.id, { role: info.role, parts: new Map() }); st.order.push(info.id); }
+    else st.msgs.get(info.id).role = info.role || st.msgs.get(info.id).role;
+  }
+  function setPart(part) {
+    if (!part || !part.messageID) return;
+    if (!st.msgs.has(part.messageID)) addMsg({ id: part.messageID, role: "assistant" });
+    st.msgs.get(part.messageID).parts.set(part.id, part);
+  }
+  function appendDelta(p) {
+    const m = st.msgs.get(p.messageID); if (!m) return;
+    const part = m.parts.get(p.partID) || { id: p.partID, messageID: p.messageID, type: "text", text: "" };
+    if ((p.field || "text") === "text") part.text = (part.text || "") + (p.delta || "");
+    m.parts.set(p.partID, part);
+  }
+  function clearChat() { st.msgs.clear(); st.order = []; st.permission = null; st.diff = []; renderChat(); renderPermission(); renderDiff(); }
+
+  async function refreshDiff() {
+    if (!st.project || !st.session) return;
+    try { st.diff = (await B().codingDiff(st.project.path, st.session)) || []; } catch (e) { st.diff = []; }
+    renderDiff();
+  }
+
+  function setBusy(b) { st.busy = b; ui.send.hidden = b; ui.stop.hidden = !b; Iris.coding.busy = b; }
+  function showErr(e) { st.error = { kind: "info", msg: String(e) }; renderBanner(); }
+
+  /* ---------- azioni ---------- */
+
+  async function send() {
+    const text = ui.input.value.trim();
+    if (!text || !st.project) return;
+    if (!st.session) await newSession();
+    ui.input.value = "";
+    setBusy(true);
+    try { await B().codingSend(st.project.path, st.session, text); }
+    catch (e) { setBusy(false); showErr(e); }
+  }
+
+  async function answer(reply) {
+    const p = st.permission; if (!p) return;
+    st.permission = null; renderPermission(); attentionCb(false);
+    await B().codingReply(st.project.path, p.id, reply).catch(showErr);
+  }
+
+  let recording = false;
+  async function mic(down) {
+    if (down && !recording) { recording = true; ui.mic.classList.add("on"); B().startRecording().catch((e) => { recording = false; ui.mic.classList.remove("on"); showErr(e); }); }
+    if (!down && recording) {
+      recording = false; ui.mic.classList.remove("on");
+      try { const r = await B().stopRecording(); if (r && r.text) ui.input.value = (ui.input.value ? ui.input.value + " " : "") + r.text.trim(); ui.input.focus(); }
+      catch (e) { showErr(e); }
+    }
+  }
+
+  /* ---------- disegno ---------- */
+
+  function build() {
+    root.textContent = "";
+    const side = el("div", "cod-side");
+    side.append(el("div", "cod-lbl", T("Progetti")));
+    ui.projects = el("div", "cod-list"); side.append(ui.projects);
+    const add = el("button", "cod-add", "+ " + T("Nuovo progetto"));
+    ui.addRow = el("div", "cod-addrow"); ui.addRow.hidden = true;
+    ui.addPath = el("input"); ui.addPath.placeholder = T("Nome, oppure percorso di una cartella");
+    const ok = el("button", "btn sm ok", T("Crea"));
+    ui.addHint = el("div", "cod-hint");
+    const line = el("div", "cod-addline"); line.append(ui.addPath, ok);
+    ui.addRow.append(line, ui.addHint);
+    add.onclick = async () => {
+      ui.addRow.hidden = !ui.addRow.hidden; if (ui.addRow.hidden) return;
+      base = await B().codingProjectsDir().catch(() => ""); ui.addHint.classList.remove("err"); hint(); ui.addPath.focus();
+    };
+    ok.onclick = addProject; ui.addPath.oninput = () => { ui.addHint.classList.remove("err"); hint(); };
+    ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); if (e.key === "Escape") ui.addRow.hidden = true; };
+    side.append(add, ui.addRow);
+
+    const main = el("div", "cod-main");
+    ui.banner = el("div", "cod-banner"); ui.banner.hidden = true;
+    ui.chat = el("div", "chat cod-chat");
+    ui.perm = el("div", "card approval cod-perm");
+    ui.diff = el("div", "cod-diff");
+    const comp = el("div", "composer cod-comp");
+    // permessi della sessione: icona (scudo = chiedi prima, fulmine = consenti tutto), spiegazione al passaggio del mouse
+    ui.mode = el("button", "ic cod-mode");
+    ui.mode.onclick = () => { st.allowAll = !st.allowAll; renderMode(); if (st.allowAll && st.permission) answer("once"); };
+    ui.input = el("textarea"); ui.input.rows = 1; ui.input.placeholder = T("Scrivi cosa deve fare nel progetto…");
+    ui.input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+    ui.mic = el("button", "ic mic"); ui.mic.title = T("Premi e parla"); ui.mic.append(icon("mic"));
+    ui.mic.onpointerdown = () => mic(true); ui.mic.onpointerup = () => mic(false); ui.mic.onpointerleave = () => mic(false);
+    ui.send = el("button", "ic send"); ui.send.title = T("Invia"); ui.send.append(icon("send")); ui.send.onclick = send;
+    ui.stop = el("button", "ic send"); ui.stop.title = T("Ferma"); ui.stop.append(icon("stop")); ui.stop.hidden = true;
+    ui.stop.onclick = () => B().codingAbort(st.project.path, st.session).catch(showErr);
+    comp.append(ui.mode, ui.input, ui.mic, ui.send, ui.stop);
+
+    if (layout === "window") {
+      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
+      const right = el("div", "cod-right");
+      const tabs = el("div", "modes cod-tabs");
+      const tFiles = el("button", "on", T("File")), tPrev = el("button", null, T("Anteprima"));
+      tabs.append(tFiles, tPrev);
+      ui.preview = el("div", "cod-preview"); ui.preview.hidden = true;
+      const bar = el("div", "cod-prevbar");
+      ui.prevUrl = el("input"); ui.prevUrl.placeholder = "http://localhost:5173";
+      const go = el("button", "btn sm", T("Apri")); const rl = el("button", "ic"); rl.title = T("Ricarica"); rl.append(icon("redo"));
+      ui.frame = el("iframe"); ui.frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin allow-popups"); ui.frame.title = T("Anteprima");
+      const load = () => { const u = ui.prevUrl.value.trim(); if (/^https?:\/\//i.test(u)) ui.frame.src = u; else showErr(T("L'anteprima apre solo indirizzi http:// o https://")); };
+      go.onclick = load; ui.prevUrl.onkeydown = (e) => { if (e.key === "Enter") load(); }; rl.onclick = () => { if (ui.frame.src) ui.frame.src = ui.frame.src; };
+      bar.append(ui.prevUrl, go, rl); ui.preview.append(bar, ui.frame);
+      const show = (prev) => { tFiles.classList.toggle("on", !prev); tPrev.classList.toggle("on", prev); ui.diff.hidden = prev; ui.preview.hidden = !prev; };
+      tFiles.onclick = () => show(false); tPrev.onclick = () => show(true);
+      right.append(tabs, ui.diff, ui.preview);
+      main.append(col, right);
+    } else {
+      main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
+    }
+    root.append(side, main);
+    renderMode();
+    paint();
+  }
+
+  function item(label, sub, active, onclick) {
+    const b = el("button", "cod-item" + (active ? " on" : ""), label);
+    if (sub) b.append(el("small", null, sub));
+    b.onclick = onclick; return b;
+  }
+
+  // albero: ogni progetto con sotto le sue sessioni (solo quello aperto è espanso)
+  function renderProjects() {
+    if (!ui.projects) return;
+    ui.projects.textContent = "";
+    const list = (settings && settings.coding && settings.coding.projects) || [];
+    if (!list.length) ui.projects.append(el("div", "cod-empty", T("Ancora nessun progetto.")));
+    list.forEach((p) => {
+      const open = !!(st.project && st.project.path === p.path);
+      const row = el("div", "cod-proj" + (open ? " open" : ""));
+      const b = el("button", "cod-item" + (open && !st.session ? " on" : ""));
+      b.title = p.path;
+      const txt = el("span", "cod-pt"); txt.append(el("b", null, p.name), el("small", null, p.path));
+      b.append(icon("right"), txt);
+      b.onclick = () => (open ? null : openProject(p));
+      const del = el("button", "cod-x"); del.title = T("Togli dall'elenco (la cartella resta sul disco)"); del.append(icon("x"));
+      del.onclick = (e) => { e.stopPropagation(); removeProject(p); };
+      row.append(b, del); ui.projects.append(row);
+      if (!open) return;
+      const sub = el("div", "cod-sess");
+      st.sessions.forEach((s) => sub.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
+      if (!st.sessions.length && st.folder && st.folder.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
+      const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; ns.disabled = !(st.folder && st.folder.ok && st.ready);
+      sub.append(ns); ui.projects.append(sub);
+    });
+    paint();
+  }
+  const renderSessions = renderProjects;
+
+  function renderMode() {
+    const all = st.allowAll;
+    ui.mode.classList.toggle("all", all); ui.mode.textContent = ""; ui.mode.append(icon(all ? "bolt" : "shield"));
+    ui.mode.title = all
+      ? T("Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.")
+      : T("Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).");
+    paint();
+  }
+
+  function renderBanner() {
+    const b = ui.banner; b.textContent = ""; b.className = "cod-banner";
+    let msg = null, btn = null;
+    if (st.installing) {
+      msg = st.installing.msg || T("Scarico OpenCode…");
+      const bar = el("div", "bar-p"); const fill = el("div"); fill.style.width = Math.round((st.installing.frac || 0) * 100) + "%"; bar.append(fill);
+      b.append(el("span", null, msg), bar); b.hidden = false; return;
+    }
+    if (st.error) {
+      msg = st.error.msg; b.classList.add("warn");
+      if (st.error.kind === "install") { btn = el("button", "btn sm ok", T("Installa")); btn.onclick = install; }
+      if (st.error.kind === "retry") { btn = el("button", "btn sm", T("Riprova")); btn.onclick = () => { st.error = null; reload(); }; }
+      if (st.error.kind === "info") { btn = el("button", "btn sm", T("Chiudi")); btn.onclick = () => { st.error = null; renderBanner(); }; }
+    } else if (st.folder && !st.folder.ok) {
+      msg = st.folder.error; b.classList.add("warn");
+      btn = el("button", "btn sm", T("Riprova")); btn.onclick = () => openProject(st.project);
+    } else if (st.folder && st.folder.network) {
+      msg = T("Cartella di rete: funziona, ma è più lenta (npm install, letture di molti file).");
+    }
+    b.hidden = !msg;
+    if (msg) { b.append(el("span", null, msg)); if (btn) b.append(btn); }
+  }
+
+  function renderChat() {
+    const c = ui.chat; const atEnd = c.scrollHeight - c.scrollTop - c.clientHeight < 40;
+    c.textContent = "";
+    if (!st.project) { c.append(el("div", "cod-empty", T("Aggiungi la cartella di un progetto per iniziare."))); return; }
+    st.order.forEach((id) => {
+      const m = st.msgs.get(id);
+      m.parts.forEach((p) => {
+        if (ui.prevUrl && !ui.prevUrl.value && p.text) { const u = /https?:\/\/(localhost|127\.0\.0\.1):\d+[^\s)'"]*/.exec(p.text); if (u) ui.prevUrl.value = u[0]; }
+        if (p.type === "text" && p.text && !p.synthetic) c.append(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), p.text));
+        if (p.type === "tool") {
+          const s = p.state || {};
+          const what = s.title || (s.input && (s.input.command || s.input.filePath || s.input.path)) || "";
+          const line = el("div", "act" + (s.status === "error" ? " err" : s.status === "completed" ? " done" : ""), `${p.tool}${what ? " · " + what : ""}`);
+          line.prepend(icon("tool")); c.append(line);
+        }
+      });
+    });
+    paint();
+    if (atEnd) c.scrollTop = c.scrollHeight;
+  }
+
+  function renderPermission() {
+    const p = st.permission, box = ui.perm; box.textContent = ""; box.classList.toggle("show", !!p);
+    if (!p) return;
+    const h = el("div", "card-h"); h.append(icon("alert"), el("b", null, T("Vuole il tuo permesso")));
+    const cmd = el("code", null, (p.patterns && p.patterns.length ? p.patterns.join("\n") : p.permission) || "");
+    const row = el("div", "row2");
+    const once = el("button", "btn ok", T("Consenti una volta")); once.onclick = () => answer("once");
+    const deny = el("button", "btn", T("Nega")); deny.onclick = () => answer("reject");
+    row.append(once, deny);
+    box.append(h, el("div", "ap-desc", p.permission || ""), cmd, row);
+    paint();
+  }
+
+  function renderDiff() {
+    const d = ui.diff; d.textContent = "";
+    if (!st.diff.length) { if (layout === "window") d.append(el("div", "cod-empty", T("Nessun file modificato in questa sessione."))); return; }
+    d.append(el("div", "cod-lbl", T("File modificati · {n}", { n: st.diff.length })));
+    st.diff.forEach((f) => {
+      const det = el("details", "cod-file"); if (layout === "window" && st.diff.length <= 3) det.open = true;
+      const sum = el("summary");
+      sum.append(el("span", "cod-path", f.path), el("span", "add", "+" + f.additions), el("span", "del", "−" + f.deletions));
+      det.append(sum);
+      const pre = el("pre", "cod-patch");
+      (f.patch || "").split("\n").forEach((l) => {
+        if (/^(diff |index |--- |\+\+\+ )/.test(l)) return;
+        pre.append(el("div", l.startsWith("+") ? "a" : l.startsWith("-") ? "r" : l.startsWith("@@") ? "h" : "", l));
+      });
+      det.append(pre); d.append(det);
+    });
+  }
+
+  Iris.coding = {
+    mount,
+    reload,
+    onAttention: (cb) => { attentionCb = cb; },
+    setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
+    current: () => (st.project ? st.project.path : null),
+    busy: false,
+  };
+})();
+
+</script>
+<script>
 /* Isola di Iris: interfaccia.
    Stati degli occhi guidati dagli eventi veri di Hermes (/v1/runs/{id}/events). */
 (function () {
@@ -2855,25 +3584,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   const T = Iris.i18n.T;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  /* ---------- icone ---------- */
-  const ICONS = {
-    plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
-    pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
-    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-    send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
-    vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
-    voloff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
-    check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
-    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
-    tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
-  };
-  const icon = (n) => `<i data-i="${n}"><svg viewBox="0 0 24 24">${ICONS[n]}</svg></i>`;
-  function paintIcons(root) { root.querySelectorAll("i[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.i]}</svg>`; }); }
+  const paintIcons = Iris.paintIcons, icon = Iris.icon;
   paintIcons(document);
   /* Menu a tendina delle impostazioni con la stessa freccina di "Altre sessioni": a destra da chiusi, verso il basso aperti */
   document.querySelectorAll("#settings select").forEach((s) => {
@@ -2932,7 +3643,8 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
      La finestra di Windows la contiene con un margine trasparente per l'ombra; il programma la sposta in pixel fisici.
      In cima allo schermo è una tacca; tirata giù si stacca e diventa una bolla, riportata in cima torna tacca.
      Nel browser la pagina fa da schermo. */
-  const EXP = { w: 460, h: 580 };
+  const EXP_CHAT = { w: 460, h: 580 }, EXP_CODING = { w: 900, h: 560 };
+  let EXP = EXP_CHAT;
   const MARGIN = { top: { l: 24, r: 24, t: 0, b: 34 }, bubble: { l: 24, r: 24, t: 24, b: 34 } };
   const SNAP = 24; // sotto questa distanza dal bordo alto la bolla torna tacca
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2985,8 +3697,8 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     }
     return { x: cl(cx - w / 2, 0, scr.w - w), y: 0, w, h };
   }
-  function expandedRect() {
-    const c = collapsedRect(), w = Math.min(EXP.w, scr.w), h = Math.min(EXP.h, scr.wh - 16);
+  function expandedRect(E = EXP) {
+    const c = collapsedRect(), w = Math.min(E.w, scr.w), h = Math.min(E.h, scr.wh - 16);
     if (bubble()) {
       // si apre verso il lato dove c'è più spazio, partendo dall'angolo della bolla
       const left = c.x + c.w / 2 < scr.w / 2, up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
@@ -3021,7 +3733,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   function shape() {
     const b = border(), h = AH + 2 * b, R = bubble() ? h / 2 : Math.round(h * 0.55), ri = Math.max(0, R - b), e = $("eyes").style;
     isl.style.borderRadius = expanded ? (bubble() ? "26px" : "0 0 26px 26px") : bubble() ? `${R}px` : `0 0 ${R}px ${R}px`;
-    if (expanded) { e.left = "10px"; e.top = "13px"; e.borderRadius = "13px"; }
+    if (expanded) { e.left = `calc(50% - ${AW / 2}px)`; e.top = "13px"; e.borderRadius = "13px"; } // barra A: occhi al centro, nella tacca restano fermi sullo schermo
     else { e.left = b + "px"; e.top = b + "px"; e.borderRadius = bubble() ? `${ri}px` : `0 0 ${ri}px ${ri}px`; }
     // con la scritta ("Sto pensando…") gli occhi scivolano a sinistra: l'occhio sinistro parte a P dal bordo
     // (dentro l'area è a 46 px), la scritta subito dopo i puntini, e a destra resta lo stesso P
@@ -3041,7 +3753,10 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     const t = expanded ? expandedRect() : collapsedRect();
     cur = t;
     if (!Iris.isTauri) { win = { x: 0, y: 0 }; setIsland(t, anim); return; }
-    const w = winFor(union(collapsedRect(), expandedRect()));
+    // la finestra copre già anche l'isola Coding: passando Chat ↔ Coding non si ridimensiona e l'isola si anima
+    let all = union(collapsedRect(), expandedRect(EXP_CHAT));
+    if (settings.coding && settings.coding.enabled) all = union(all, expandedRect(EXP_CODING));
+    const w = winFor(all);
     const moved = w.x !== win.x || w.y !== win.y || w.w !== win.w || w.h !== win.h;
     if (moved) { await setWin(w); setIsland(t, false); } else setIsland(t, anim);
   }
@@ -3987,6 +4702,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     segnaVisto(); // la versione nuova l'hai vista: il pallino sull'icona sparisce
     setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); // per "Annulla": com'era all'apertura
     $("sZoom").value = String(zoom()); $("sLang").value = Iris.lang;
+    fillCoding(s); showCodingSet(false);
     const vol = Math.round((s.tts.volume != null ? s.tts.volume : 1) * 100); $("sVol").value = vol; $("sVolVal").textContent = vol + "%";
     $("sUrl").value = s.hermesUrl || ""; $("sKey").value = ""; $("sKey").placeholder = T(s.hasHermesKey ? "•••••••• salvata (scrivi per cambiarla)" : "incolla la chiave");
     seg("sSttMode", s.stt.mode, (v) => (s.stt.mode = v));
@@ -4034,6 +4750,8 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     s.tts.unloadMinutes = +$("lUnload").value;
     s.shortcuts.ptt = $("sPtt").value.trim() || "Ctrl+Alt+Space"; s.shortcuts.open = $("sOpen").value.trim() || "Ctrl+Alt+I";
     s.autostart = $("sAutostart").checked; s.debug = $("sDebug").checked;
+    s.coding.enabled = $("sCodingOn").checked; s.coding.llamaUrl = $("cUrl").value.trim().replace(/\/+$/, "");
+    s.coding.model = $("cModel").value.trim() || "brain"; s.coding.projectsDir = $("cDir").value.trim();
     s.island.follow = $("sFollow").checked; if (!s.island.follow) eyes.lookAt(null);
     const ow = $("sOpenWhen").value; s.island.open = ow === "click" ? "click" : "hover"; if (ow !== "click") s.island.openDelay = +ow;
     s.island.closeDelay = +$("sCloseAfter").value;
@@ -4105,8 +4823,9 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   $("settings").addEventListener("click", (e) => { if (e.target.closest(".set-body .seg button")) markDirty(true); });
   $("sUndo").onclick = closeSettings;
   // dopo un salvataggio (Salva, Test, Prova voce) non c'è più niente da annullare
-  function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
-  $("setBtn").onclick = () => ($("settings").classList.contains("show") ? closeSettings() : openSettings());
+  function saved() { setSnap = JSON.parse(JSON.stringify(settings)); markDirty(false); renderCodingToggle(); Iris.tts.setVolume(settings.tts.volume != null ? settings.tts.volume : 1); }
+  // in modalità Coding l'ingranaggio apre direttamente le Impostazioni Coding
+  $("setBtn").onclick = () => { if ($("settings").classList.contains("show")) return closeSettings(); openSettings(); if (isl.classList.contains("coding-mode")) showCodingSet(true); };
   // il bordo si vede cambiare subito sulla tacca (si salva lasciando il cursore)
   // Dimensione: si vede subito; la posizione salvata (in px dell'app) si converte, così l'isola resta dov'era
   function setZoom(nz) {
@@ -4122,7 +4841,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
   $("sBorder").oninput = () => { settings.island.border = +$("sBorder").value; $("sBorderVal").textContent = settings.island.border + " px"; place(false); };
   $("sShowArea").onchange = () => isl.classList.toggle("show-area", $("sShowArea").checked);
   $("sIslCenter").onclick = async () => { Object.assign(settings.island, { mode: "top", x: null, y: null, screen: "" }); scr = Iris.isTauri ? zs(await B.screenInfo(null).catch(() => scr)) : scr; place(false); B.saveIsland(settings.island).catch(() => {}); };
-  $("setBack").onclick = closeSettings;
+  $("setBack").onclick = () => closeSettings();
   $("sSave").onclick = async () => {
     const secrets = readSettings();
     const langPrima = Iris.lang;
@@ -4205,6 +4924,7 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     applyZoom();
     await readScreen();
     renderTtsBtn();
+    renderCodingToggle();
     setState("idle");
     await place(false); autoGrow();
     eyes.setState("hello"); setTimeout(() => eyes.state === "hello" && eyes.setState("idle"), 2400);
@@ -4220,6 +4940,103 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
     checkHealth(); setInterval(checkHealth, 15000);
     if (!settings.hermesUrl || !settings.hasHermesKey) { expand(); openSettings(); }
   })();
+
+  /* ---------- impostazioni: pagina Coding ed esporta/importa ---------- */
+  function fillCoding(s) {
+    const c = s.coding || {};
+    $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
+    $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
+  }
+  // impostazioni a schede: una sola pagina, le sezioni si mostrano per scheda (in Coding si apre sulla scheda Coding)
+  function showTab(t) {
+    $("setTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    $("settings").querySelectorAll(".set-body section[data-tab]").forEach((x) => (x.hidden = x.dataset.tab !== t));
+    $("settings").querySelector(".set-body").scrollTop = 0;
+    if (t === "coding") ocState();
+  }
+  function showCodingSet(on) { showTab(on ? "coding" : "hermes"); }
+  $("setTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => showTab(b.dataset.t)));
+  async function ocState() {
+    const st = await B.codingStatus();
+    $("cOcState").textContent = st.installed ? T("Versione {v} · scaricato", { v: st.version }) : T("Non ancora scaricato (circa 80 MB)");
+    $("cOcInstall").textContent = T(st.installed ? (st.version !== st.wanted ? "Aggiorna" : "Riscarica") : "Scarica");
+  }
+  $("cTest").onclick = async () => {
+    $("cTestRes").textContent = T("Provo…");
+    try {
+      const r = await B.codingTestLlama($("cUrl").value.trim());
+      $("cTestRes").textContent = T("Raggiungibile · modelli: {m}", { m: r.models.join(", ") || "—" });
+      const dl = $("cModels"); dl.textContent = ""; r.models.forEach((m) => { const o = document.createElement("option"); o.value = m; dl.append(o); });
+    } catch (e) { $("cTestRes").textContent = String(e); }
+  };
+  B.onOpencodeInstall((p) => { if (p.done) { $("cOcBar").classList.remove("show"); $("cOcInstall").disabled = false; return ocState().then(() => p.error && ($("cOcState").textContent = String(p.error))); } $("cOcBar").classList.add("show"); $("cOcState").textContent = p.msg || ""; if (p.frac != null) $("cOcProg").style.width = Math.round(p.frac * 100) + "%"; });
+  $("cOcInstall").onclick = async () => {
+    $("cOcInstall").disabled = true;
+    await B.codingInstall().catch(() => {}); // fine e errori arrivano con l'evento "done"
+  };
+  $("sExport").onclick = async () => {
+    try { const r = await B.configExport($("sExpKeys").checked, $("sExpProj").checked); $("sCfgRes").textContent = T("Salvato in {p}", { p: r.path }); }
+    catch (e) { $("sCfgRes").textContent = String(e); }
+  };
+  $("sImportBtn").onclick = () => $("sImport").click();
+  $("sImport").onchange = async () => {
+    const f = $("sImport").files[0]; $("sImport").value = ""; if (!f) return;
+    const text = await f.text(), box = $("sImpBox"); box.textContent = "";
+    let pv; try { pv = await B.configPreview(text); } catch (e) { $("sCfgRes").textContent = String(e); return; }
+    const line = (t) => { const d = document.createElement("div"); d.className = "res"; d.textContent = t; box.append(d); };
+    line(T("Hermes: {u}", { u: pv.hermesUrl || "—" })); line(T("llama.cpp: {u}", { u: pv.llamaUrl || "—" })); line(T("Chiavi nel file: {n}", { n: pv.keys }));
+    const inputs = (pv.projects || []).map((p) => {
+      const l = document.createElement("label"); l.textContent = T("Dov'è «{n}» su questo PC? (vuoto = salta)", { n: p.name });
+      const i = document.createElement("input"); i.value = p.path; l.append(i); box.append(l); return [p.name, i];
+    });
+    const row = document.createElement("div"); row.className = "row2";
+    const ok = document.createElement("button"); ok.className = "btn ok"; ok.textContent = T("Importa");
+    const no = document.createElement("button"); no.className = "btn"; no.textContent = T("Annulla");
+    row.append(ok, no); box.append(row); box.hidden = false;
+    no.onclick = () => { box.hidden = true; };
+    ok.onclick = async () => {
+      const projects = inputs.map(([name, i]) => ({ name, path: i.value.trim() })).filter((p) => p.path);
+      try { await B.configImport(text, projects); settings = await B.getSettings(); saved(); openSettings(); $("sCfgRes").textContent = T("Configurazione importata"); }
+      catch (e) { $("sCfgRes").textContent = String(e); }
+    };
+  };
+
+  /* ---------- sezione Coding: selettore Chat / Coding e finestra staccata ---------- */
+  let codingMounted = false;
+  function setMode(m) {
+    const coding = m === "coding";
+    $("modeTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+    if (coding === isl.classList.contains("coding-mode")) return;
+    const apply = () => {
+      isl.classList.toggle("coding-mode", coding);
+      EXP = coding ? EXP_CODING : EXP_CHAT;
+      $("popBtn").hidden = !coding;
+      codTitle();
+      if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
+    };
+    if (!expanded) return apply();
+    // il contenuto sfuma, l'isola cambia misura (transizione CSS), poi il contenuto nuovo riappare
+    isl.classList.add("mode-anim");
+    setTimeout(() => { apply(); place(true); setTimeout(() => isl.classList.remove("mode-anim"), 380); }, 130);
+  }
+  function renderCodingToggle() {
+    const on = !!(settings.coding && settings.coding.enabled);
+    $("modeTabs").hidden = !on;
+    if (!on && isl.classList.contains("coding-mode")) setMode("chat");
+    if (on && codingMounted) Iris.coding.reload();
+  }
+  $("modeTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+  function codTitle() { const p = Iris.coding.current(); $("codTitleTxt").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Coding"; }
+  document.addEventListener("iris-coding-project", codTitle);
+  // menu ⋯: nuova conversazione, apri in finestra, impostazioni; si chiude scegliendo o cliccando altrove
+  $("optBtn").onclick = (e) => { e.stopPropagation(); $("optMenu").classList.toggle("show"); };
+  $("optMenu").addEventListener("click", () => $("optMenu").classList.remove("show"));
+  document.addEventListener("pointerdown", (e) => { if (!$("optMenu").contains(e.target) && e.target !== $("optBtn") && !$("optBtn").contains(e.target)) $("optMenu").classList.remove("show"); });
+  $("popBtn").onclick = () => B.openCodingWindow(Iris.coding.current()).catch((e) => B.log("errore", e));
+  Iris.coding.onAttention((on) => {
+    if (on) { setMode("coding"); setState("approval"); expand(); }
+    else if (isl.dataset.state === "approval") setState("idle");
+  });
 
   /* ---------- animazioni personali (cartella "animazioni", file .json) ---------- */
   let mie = [];

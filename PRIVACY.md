@@ -11,6 +11,9 @@ Iris Notch has no account, no telemetry and no analytics. It only talks to the s
 | Model downloads | Hugging Face (Whisper models and Piper voices) | only when you press "Download" |
 | Local-voice program | GitHub (Piper release) | only when you confirm the local-voice install |
 | Update check | GitHub API, reads the latest release number | at start and every 6 hours |
+| Coding section (off by default): your requests, project files the agent reads, its replies | **your own model server** (llama.cpp or another OpenAI-compatible server you set), through OpenCode running on your PC and reachable only from your PC | when you use the Coding section |
+| OpenCode program | npm registry (`registry.npmjs.org`, package `opencode-windows-x64`); on first start OpenCode itself fetches the package it uses to talk to your server from the same registry | when you press "Install" in the Coding section |
+| Exported settings | a file `iris-config.json` in your Downloads folder; API keys are included only if you tick the box | only when you press "Export…" |
 
 Settings are stored in a JSON file in the app's data folder (`%APPDATA%\Iris Notch`). Uninstalling the app and deleting that folder removes everything Iris Notch stored, including downloaded models. Keys can be deleted from the Credential Manager (entries starting with `IrisVolto`).
 
@@ -24,4 +27,4 @@ What Hermes does with your messages depends on your Hermes setup and on the mode
 
 ---
 
-**Italiano.** Iris Notch non ha account, statistiche d'uso o tracciamento. Le conversazioni vanno solo al server Hermes che indichi tu. La voce viene trascritta sul PC o sul tuo server Whisper. Le chiavi restano nel Gestore credenziali di Windows. Internet serve solo per scaricare i modelli quando lo chiedi, per installare la voce locale quando confermi e per controllare se c'è una versione nuova su GitHub.
+**Italiano.** Iris Notch non ha account, statistiche d'uso o tracciamento. Le conversazioni vanno solo al server Hermes che indichi tu; con la sezione Coding accesa (spenta di serie), richieste e file del progetto vanno al tuo server del modello, tramite OpenCode che gira sul tuo PC. OpenCode si scarica dal registro npm solo quando premi «Installa». La voce viene trascritta sul PC o sul tuo server Whisper. Le chiavi restano nel Gestore credenziali di Windows. Internet serve solo per scaricare i modelli quando lo chiedi, per installare la voce locale quando confermi e per controllare se c'è una versione nuova su GitHub.

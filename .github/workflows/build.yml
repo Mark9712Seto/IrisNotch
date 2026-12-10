@@ -28,7 +28,7 @@ jobs:
       run:
         working-directory: app/src-tauri
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Dipendenze di sistema
         run: |
           sudo apt-get update
@@ -40,8 +40,10 @@ jobs:
       - name: Test
         run: |
           python3 ../../tools/mock_hermes.py 8642 &
+          # OpenCode vero, stessa versione di opencode::VERSION, per le prove della sezione Coding
+          npm install --prefix /tmp/oc --no-save opencode-linux-x64@1.19.6
           sleep 1
-          MOCK_HERMES=http://127.0.0.1:8642 cargo test -- --include-ignored
+          MOCK_HERMES=http://127.0.0.1:8642 OPENCODE_BIN=/tmp/oc/node_modules/opencode-linux-x64/bin/opencode cargo test -- --include-ignored
 
   # programma per Windows: installer (.exe NSIS) e programma da solo
   windows:
@@ -56,8 +58,8 @@ jobs:
       CARGO_TARGET_DIR: C:\t
       VT_API_KEY: ${{ secrets.VT_API_KEY || secrets.VIRUSTOTAL }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -85,7 +87,7 @@ jobs:
           Write-Host "vulkan-1.dll da $dll"
       - run: npm ci
       - run: npx tauri build --config src-tauri/tauri.vulkan.conf.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Iris-Notch-Windows
           path: |

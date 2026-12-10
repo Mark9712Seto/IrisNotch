@@ -1,12 +1,16 @@
 //! Isola di Iris: finestra sempre in cima, senza bordi, trasparente, centrata sul bordo alto dello schermo.
 //! L'interfaccia (app/ui) chiama i comandi qui sotto; gli eventi tornano con `emit`.
 
+mod coding;
+mod config_io;
 mod hermes;
 mod log;
+mod opencode;
 mod settings;
 mod tts;
 mod tts_local;
 mod voice;
+mod wake;
 
 use base64::Engine;
 use hermes::Hermes;
@@ -41,9 +45,18 @@ fn get_settings(st: State<AppState>) -> Value {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, st: State<AppState>, settings: Settings, secrets: Secrets) -> Result<(), String> {
+    // l'elenco dei progetti lo cambia solo la sezione Coding: una finestra con una copia vecchia non lo cancella
+    let mut settings = settings;
+    settings.coding.projects = st.settings.lock().unwrap().coding.projects.clone();
     for (name, v) in [("hermes", &secrets.hermes_key), ("stt", &secrets.stt_key), ("tts", &secrets.tts_key)] {
         if let Some(v) = v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
             settings::set_secret(name, v)?;
+        }
+    }
+    for (id, v) in secrets.model_keys.iter().flatten() {
+        let id: String = id.chars().filter(|c| c.is_ascii_alphanumeric()).take(24).collect();
+        if !id.is_empty() && !v.trim().is_empty() {
+            settings::set_secret(&format!("coding-{id}"), v.trim())?;
         }
     }
     settings::save(&app, &settings)?;
@@ -159,7 +172,8 @@ fn start_recording(app: AppHandle, st: State<AppState>) -> Result<(), String> {
     if rec.is_some() {
         return Ok(());
     }
-    *rec = Some(voice::Recorder::start(app)?);
+    wake::pause(true);
+    *rec = Some(voice::Recorder::start(app, true)?);
     Ok(())
 }
 
@@ -168,27 +182,34 @@ fn cancel_recording(st: State<AppState>) {
     if let Some(r) = st.recorder.lock().unwrap().take() {
         let _ = r.stop();
     }
+    wake::pause(false);
 }
 
 #[tauri::command]
 async fn stop_recording(app: AppHandle, st: State<'_, AppState>) -> Result<Value, String> {
     let rec = st.recorder.lock().unwrap().take().ok_or("Non stavo registrando")?;
     let audio = tauri::async_runtime::spawn_blocking(move || rec.stop()).await.map_err(|e| e.to_string())?;
+    wake::pause(false);
     if audio.len() < 16000 / 4 {
         return Err(crate::settings::t("Registrazione troppo corta", "Recording too short"));
     }
     let stt = st.settings.lock().unwrap().stt.clone();
     let t0 = std::time::Instant::now();
-    let text = if stt.mode == "server" {
+    let text = transcribe_audio(&app, stt, audio).await?;
+    Ok(json!({ "text": text, "ms": t0.elapsed().as_millis() as u64 }))
+}
+
+/// trascrive con il motore scelto (Whisper sul PC o server); usata anche dalla parola di attivazione
+pub(crate) async fn transcribe_audio(app: &AppHandle, stt: settings::Stt, audio: Vec<f32>) -> Result<String, String> {
+    Ok(if stt.mode == "server" {
         voice::transcribe_server(&stt.server_type, &stt.server_url, settings::get_secret("stt"), &stt.language, &audio).await?
     } else {
-        let path = voice::model_path(&app, &stt.model);
+        let path = voice::model_path(app, &stt.model);
         let (model, lang) = (stt.model.clone(), stt.language.clone());
         tauri::async_runtime::spawn_blocking(move || voice::transcribe_local(path, &model, &lang, &audio))
             .await
             .map_err(|e| e.to_string())??
-    };
-    Ok(json!({ "text": text, "ms": t0.elapsed().as_millis() as u64 }))
+    })
 }
 
 #[tauri::command]
@@ -653,8 +674,10 @@ pub fn run() {
             let s = settings::load(app.handle());
             log::write(app.handle(), "info", &format!("avvio di Iris Notch {}", app.package_info().version));
             app.manage(tts_local::LocalTts::new());
+            app.manage(coding::CodingState::default());
             app.manage(AppState { settings: Mutex::new(s), recorder: Mutex::new(None), shortcuts: Mutex::new((None, None)), voice_keys: Mutex::new(None) });
             register_shortcuts(app.handle());
+            wake::spawn(app.handle().clone());
 
             // icona nell'area di notifica: è l'unico modo di chiudere il programma (non sta nella barra delle applicazioni)
             let (t_open, t_quit) = tray_texts();
@@ -737,7 +760,34 @@ pub fn run() {
             open_logs,
             open_link,
             app_info,
-            save_island
+            save_island,
+            coding::opencode_status,
+            coding::opencode_install,
+            coding::coding_start,
+            coding::coding_stop,
+            coding::coding_check_folder,
+            coding::llama_status,
+            coding::coding_sessions,
+            coding::coding_create,
+            coding::coding_messages,
+            coding::coding_rename,
+            coding::coding_delete,
+            coding::coding_send,
+            coding::coding_abort,
+            coding::coding_diff,
+            coding::coding_reply,
+            coding::coding_follow,
+            coding::coding_add_project,
+            coding::coding_new_project,
+            coding::coding_projects_dir,
+            coding::coding_remove_project,
+            coding::coding_test_llama,
+            coding::open_coding_window,
+            coding::coding_detached,
+            coding::coding_window_session,
+            coding::config_export,
+            coding::config_preview,
+            coding::config_import
         ])
         .build(tauri::generate_context!())
         .expect("errore all'avvio di Iris")
@@ -745,6 +795,7 @@ pub fn run() {
             // all'uscita si spegne anche il motore vocale locale
             if let tauri::RunEvent::Exit = ev {
                 tts_local::stop(app);
+                coding::stop_now(app);
             }
         });
 }

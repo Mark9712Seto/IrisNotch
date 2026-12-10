@@ -24,6 +24,8 @@ pub struct Stt {
     pub send_without_preview: bool,
     /// voce compatta: con l'isola chiusa la scorciatoia "premi e parla" usa solo la tacca, senza aprire la chat
     pub compact: bool,
+    /// parola di attivazione: "Iris…" senza toccare niente (spenta di serie)
+    pub wake: bool,
 }
 
 impl Default for Stt {
@@ -37,6 +39,7 @@ impl Default for Stt {
             unload_minutes: 10,
             send_without_preview: false,
             compact: true,
+            wake: false,
         }
     }
 }
@@ -153,6 +156,54 @@ pub struct Settings {
     pub island_sessions: Vec<String>,
     /// sessioni fissate in alto quando Hermes non sa fissarle (versioni vecchie)
     pub pinned_local: Vec<String>,
+    /// sezione Coding (OpenCode): spenta finché non la attivi
+    pub coding: Coding,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Project {
+    pub name: String,
+    pub path: String,
+}
+
+/// un modello in più per il Coding (server compatibile OpenAI, locale o con chiave); la chiave sta nel Gestore credenziali come "coding-<id>"
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Model {
+    /// solo lettere e cifre: finisce nel nome del provider e della variabile d'ambiente della chiave
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub model: String,
+}
+
+impl Model {
+    pub fn safe_id(&self) -> String {
+        self.id.chars().filter(|c| c.is_ascii_alphanumeric()).take(24).collect()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Coding {
+    pub enabled: bool,
+    /// llama.cpp (o un altro server compatibile OpenAI), con /v1 in fondo
+    pub llama_url: String,
+    pub model: String,
+    /// dove proporre le cartelle nuove (vuota = la cartella Documenti)
+    pub projects_dir: String,
+    pub projects: Vec<Project>,
+    /// modelli in più oltre a quello principale (llama_url + model)
+    pub models: Vec<Model>,
+    /// modello delle sessioni nuove: "iris" (il principale) oppure l'id di uno dei modelli in più
+    pub default_model: String,
+}
+
+impl Default for Coding {
+    fn default() -> Self {
+        Self { enabled: false, llama_url: "http://localhost:8080/v1".into(), model: "brain".into(), projects_dir: String::new(), projects: vec![], models: vec![], default_model: "iris".into() }
+    }
 }
 
 /// Le chiavi che l'interfaccia può mandare quando salva (campi vuoti = non cambiare).
@@ -162,6 +213,8 @@ pub struct Secrets {
     pub hermes_key: Option<String>,
     pub stt_key: Option<String>,
     pub tts_key: Option<String>,
+    /// chiavi dei modelli Coding in più, per id
+    pub model_keys: Option<std::collections::HashMap<String, String>>,
 }
 
 /// la cartella dei dati porta il nome del programma: su Windows %APPDATA%\Iris Notch
@@ -247,5 +300,25 @@ pub fn for_ui(s: &Settings) -> serde_json::Value {
     v["hasHermesKey"] = get_secret("hermes").is_some().into();
     v["stt"]["hasServerKey"] = get_secret("stt").is_some().into();
     v["tts"]["hasServerKey"] = get_secret("tts").is_some().into();
+    for (i, m) in s.coding.models.iter().enumerate() {
+        v["coding"]["models"][i]["hasKey"] = get_secret(&format!("coding-{}", m.safe_id())).is_some().into();
+    }
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coding_defaults_and_old_files() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!s.coding.enabled);
+        assert_eq!(s.coding.model, "brain");
+        assert_eq!(s.coding.llama_url, "http://localhost:8080/v1");
+        // file della 0.2.2: niente "coding"
+        let old: Settings = serde_json::from_str(r#"{"hermesUrl":"http://hermes.local:8642","autostart":true}"#).unwrap();
+        assert!(!old.coding.enabled);
+        assert!(old.coding.projects.is_empty());
+    }
 }

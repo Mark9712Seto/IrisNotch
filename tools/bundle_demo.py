@@ -10,3 +10,9 @@ html = re.sub(r'<script src="([^"]+)"></script>', inline, html)
 html = html.replace("<title>Iris</title>", "<title>Isola di Iris (demo)</title>")
 out.write_text(html, encoding="utf-8")
 print(out, len(html) // 1024, "KB")
+
+# la finestra Coding della demo: si apre dal pulsante "Apri in finestra"
+win = (ui / "coding.html").read_text(encoding="utf-8")
+win = win.replace('<link rel="stylesheet" href="styles.css">', "<style>\n" + (ui / "styles.css").read_text(encoding="utf-8") + "\n</style>")
+win = re.sub(r'<script src="([^"]+)"></script>', inline, win)
+(out.parent / "coding.html").write_text(win, encoding="utf-8")

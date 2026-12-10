@@ -1,0 +1,1507 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris · Coding</title>
+<style>
+:root{
+  --bg:#000; --fg:#e8eaf2; --muted:#8b90a6; --line:#1f2230; --card:#0d0e14; --hover:#171923;
+  --accent:#7cc4ff; --ok:#4ade80; --warn:#fb7185;
+  --ease:cubic-bezier(.32,1.25,.5,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:13.5px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--fg);background:transparent;-webkit-font-smoothing:antialiased;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,textarea,select{font:inherit;color:var(--fg)}
+/* barre di scorrimento: sottili, scure, senza frecce; si vedono di più solo al passaggio del mouse.
+   Solo ::-webkit-scrollbar: in WebView2 scrollbar-color/scrollbar-width le disattiverebbero. */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-thumb{background:rgba(160,170,210,.16);border-radius:10px;border:3px solid transparent;background-clip:padding-box;min-height:36px}
+:hover::-webkit-scrollbar-thumb{background-color:rgba(160,170,210,.26)}
+::-webkit-scrollbar-thumb:hover{background-color:rgba(160,170,210,.42)}
+::-webkit-scrollbar-thumb:active{background-color:var(--accent)}
+i[data-i]{display:inline-flex;width:18px;height:18px}
+i[data-i] svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- demo nel browser: finto desktop ---------- */
+body.demo{background:#0b1020}
+.desk{display:none}
+body.demo .desk{display:block;position:fixed;inset:0;background:
+  radial-gradient(1200px 600px at 20% 110%,#3b2a6b 0%,transparent 60%),
+  radial-gradient(900px 500px at 90% -10%,#0e7490 0%,transparent 55%),
+  linear-gradient(160deg,#141a33,#0b1020 60%)}
+.demo-bar{display:none}
+body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw;
+  background:rgba(15,18,30,.85);backdrop-filter:blur(8px);border:1px solid #262b40;border-radius:14px;padding:8px 10px;font-size:12.5px;color:#aab}
+.demo-bar button{border:1px solid #2c3250;border-radius:999px;padding:5px 10px;background:#161a2c}
+.demo-bar button:hover{background:#20263f}
+.demo-bar b{color:#dde;font-weight:600;margin-right:4px;align-self:center}
+
+/* ---------- isola ----------
+   Posizione e misure le mette app.js (left/top/width/height): la tacca in cima, oppure la bolla dove la porti.
+   Gli occhi hanno un'area di gioco di 122×26 px con 5 px di bordo nero intorno, uguale chiusa e aperta. */
+.island{position:fixed;left:0;top:0;width:132px;height:36px;touch-action:none;background:var(--bg);border-radius:0 0 20px 20px;overflow:hidden;
+  box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.04);
+  transition:left .5s var(--ease),top .5s var(--ease),width .5s var(--ease),height .5s var(--ease),border-radius .4s var(--ease),box-shadow .3s}
+.island.noanim,.island.noanim .eyes,.island.noanim .bar{transition:none!important}
+.island.dragging{cursor:grabbing!important;box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.island.collapsed.attn{box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1.5px var(--accent),0 0 18px -2px var(--accent)}
+
+.bar{position:relative;height:36px;cursor:pointer;transition:height .5s var(--ease)}
+.island.expanded .bar{height:52px;cursor:default}
+/* area delle animazioni: 122×26, ritagliata con la stessa curva della tacca (posizione e curva le mette app.js) */
+.eyes{position:absolute;left:10px;top:10px;width:122px;height:26px;overflow:hidden;transition:left .5s var(--ease),top .5s var(--ease),border-radius .4s var(--ease),background .2s}
+.island.expanded .eyes{cursor:grab}
+.island.show-area .eyes{background:rgba(255,40,200,.45)}
+.status{position:absolute;left:102px;right:14px;top:0;line-height:46px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfd3e3;font-size:13px;opacity:0;transition:opacity .25s}
+.island.active.collapsed .status{opacity:1}
+.island.expanded .status{display:none}
+.head{display:none;position:absolute;left:10px;right:10px;top:0;height:52px;align-items:center;gap:4px;min-width:0}
+/* barra A: due metà uguali, in mezzo lo spazio degli occhi (122 px + respiro) */
+.hl,.hr{flex:1;min-width:0;display:flex;align-items:center;gap:4px}
+.hl{margin-right:75px}.hr{margin-left:75px;justify-content:flex-end}
+.cod-title{display:none;align-items:center;gap:7px;min-width:0;padding:0 6px;font-weight:600;font-size:13.5px;color:var(--fg)}
+.cod-title i{width:16px;height:16px;color:var(--accent);flex:none}
+.cod-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.island.coding-mode .cod-title{display:flex}
+.opt-menu{position:absolute;top:48px;right:10px;z-index:8;min-width:200px;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;
+  box-shadow:0 18px 40px rgba(0,0,0,.6);transform:translateY(-6px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.opt-menu.show{opacity:1;transform:none;pointer-events:auto}
+.opt-menu .it{min-height:36px;color:#d6dae8}.opt-menu .it i{width:16px;height:16px;color:var(--muted)}
+.opt-menu .it[hidden]{display:none}
+.island.expanded .head{display:flex}
+.island.expanded .bar{height:52px!important}
+/* titolo modificabile: prende esattamente il posto del testo, il riquadro lo disegna il bottone (niente salti) */
+.sess-btn .title-edit{flex:1;min-width:0;margin:0;padding:0;border:0;background:transparent;font:inherit;color:inherit;line-height:inherit;outline:none;user-select:text}
+.sess-btn.editing,.sess-btn.editing:hover{background:#12141d;box-shadow:inset 0 0 0 1px var(--accent)}
+/* conto alla rovescia prima di richiudersi (apertura con il clic) */
+.cd{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--accent);opacity:0;z-index:9;pointer-events:none}
+.cd.run{opacity:.85;width:100%;transition:width 2s linear}
+.cd.run.go{width:0}
+.sess-btn{flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:6px 10px;border-radius:10px;font-weight:600;font-size:13.5px}
+.sess-btn span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess-btn:hover,.ic:hover{background:var(--hover)}
+/* freccia in fondo a destra: verso destra a menu chiuso, gira verso il basso quando si apre */
+.sess-btn i{width:15px;height:15px;color:var(--muted);flex:none;transform:rotate(-90deg);transition:transform .25s var(--ease)}
+.sess-btn.open i{transform:none}
+.ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;color:#c3c8da}
+.ic.on{color:var(--accent)}
+
+.body{position:absolute;top:52px;left:0;right:0;bottom:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .2s}
+.island.expanded .body{opacity:1;pointer-events:auto;transition:opacity .25s .12s}
+.island.expanded.mode-anim .body,.island.expanded.mode-anim .head .hl{opacity:0;transition:opacity .12s}
+.head .hl{transition:opacity .25s}
+
+/* menu sessioni */
+.menu{position:absolute;top:2px;left:10px;right:10px;z-index:5;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;max-height:420px;overflow:auto;
+  box-shadow:0 18px 40px rgba(0,0,0,.6);transform:translateY(-6px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.menu.show{opacity:1;transform:none;pointer-events:auto}
+.menu-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;padding:6px 8px 3px}
+.it{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border-radius:9px;text-align:left;cursor:pointer}
+/* bottoni della riga: fissa, rinomina, elimina (compaiono passando sopra; quello di "fissata" resta acceso) */
+.it .rb{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--muted);flex:none;opacity:0;transition:opacity .15s}
+.it:hover .rb,.it.cur .rb,.it .rb.on{opacity:1}
+.it .rb.on{color:var(--accent)}
+.it .rb:hover{background:#23273a;color:var(--fg)}
+.it .rb.del:hover{color:#f87171}
+.it .rb i{width:14px;height:14px}
+/* rinomina e conferma restano dentro la riga: stessa altezza, niente salti */
+.it{min-height:50px}
+.it .t b .row-edit{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;font:inherit;color:inherit;line-height:inherit;outline:none;user-select:text}
+.it.editing{box-shadow:inset 0 0 0 1px var(--accent);background:#12141d}
+.it.ask{box-shadow:inset 0 0 0 1px #4a1f26}
+.it .rb.del.sure{opacity:1;background:#7f1d1d;color:#fecaca}
+.it .rb.del.sure:hover{background:#991b1b;color:#fff}
+.it .rb.pin{margin-left:-4px}
+.it input{flex:1;min-width:0;background:#12141d;border:1px solid var(--accent);border-radius:8px;padding:4px 8px;outline:none;user-select:text}
+.it:hover,.it.cur{background:var(--hover)}
+.it .t{flex:1;min-width:0}
+.it .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .t small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.it .when{color:var(--muted);font-size:11.5px;flex:none}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:6px;background:#22263a;color:#b8bfd9;flex:none}
+.badge.telegram{background:#0c3550;color:#9fd8ff}.badge.cron{background:#3a2a08;color:#fcd98a}.badge.cli{background:#1e2533;color:#cbd5e1}
+.menu-more{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px;border-radius:9px;color:#c4b5fd;margin-top:2px}
+.menu-more:hover{background:var(--hover)}
+.menu-more i{transition:transform .2s;width:16px;height:16px}
+.menu-more.open i{transform:rotate(90deg)}
+.others{display:none}.others.show{display:block}
+.search{display:flex;align-items:center;gap:6px;margin:4px 4px 6px;padding:6px 8px;border-radius:9px;background:#161821;color:var(--muted)}
+.search i{width:15px;height:15px}
+.search input{flex:1;background:none;border:0;outline:none}
+.empty{color:var(--muted);padding:8px;font-size:12.5px}
+
+/* chat */
+.chat{flex:1;overflow-y:auto;padding:8px 14px 10px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth;user-select:text}
+.msg{max-width:86%;padding:8px 11px;border-radius:15px;word-wrap:break-word;white-space:pre-wrap;position:relative}
+.msg.user{align-self:flex-end;background:#26304d;border-bottom-right-radius:5px}
+.msg.assistant{align-self:flex-start;background:#13151e;border:1px solid #1d2030;border-bottom-left-radius:5px}
+.msg code{background:#1d2030;border-radius:5px;padding:0 4px;font-family:Consolas,ui-monospace,monospace;font-size:12.5px}
+.msg .acts{display:flex;gap:2px;margin:4px -4px -4px;opacity:.0;transition:opacity .15s}
+.msg.assistant:hover .acts,.msg .acts.speaking{opacity:1}
+.msg .acts button{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);padding:3px 6px;border-radius:7px}
+.msg .acts button:hover{background:#1c1f2c;color:var(--fg)}
+.msg .acts i{width:14px;height:14px}
+.msg .acts .speaking{color:var(--accent)}
+.caret::after{content:"";display:inline-block;width:7px;height:14px;margin-left:2px;vertical-align:-2px;background:var(--accent);border-radius:2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.act{align-self:flex-start;display:flex;align-items:center;gap:6px;color:#d6a64a;font-size:12px;padding:0 4px}
+.act i{width:14px;height:14px}
+.act.done{color:var(--muted)}
+.act.err{color:#f87171}
+.hello{margin:auto;text-align:center;color:var(--muted);padding:20px}
+.hello b{display:block;color:var(--fg);font-size:15px;margin-bottom:4px}
+
+/* schede */
+.card{margin:0 12px 8px;border:1px solid var(--line);border-radius:16px;padding:10px 12px;background:var(--card);display:none}
+.card.show{display:block;animation:pop .25s var(--ease)}
+@keyframes pop{from{transform:translateY(8px);opacity:0}}
+.card-h{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.card-h i{width:17px;height:17px;color:var(--accent)}
+.card-h .hint{margin-left:auto;color:var(--muted);font-size:11.5px}
+.approval{border-color:var(--warn);box-shadow:0 0 0 1px rgba(251,113,133,.15),0 0 26px -10px var(--warn)}
+.approval .card-h i{color:var(--warn)}
+.ap-desc{color:#d9dcea;margin-bottom:6px}
+/* descrizione e comando lunghi scorrono dentro la scheda: i pulsanti restano sempre visibili */
+.approval.show{display:flex;flex-direction:column;min-height:0;flex-shrink:1}
+.ap-scroll{flex:0 1 auto;min-height:48px;max-height:230px;overflow-y:auto;margin:0 -6px 8px 0;padding-right:6px;user-select:text}
+.ap-scroll code{margin-bottom:0}
+.approval code{display:block;background:#160d10;border:1px solid #3a1820;color:#fda4af;border-radius:9px;padding:7px 9px;font:12px/1.4 Consolas,ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;margin-bottom:8px;user-select:text}
+.row2{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:8px 10px;border-radius:11px;background:#1b1e2b;font-weight:500}
+.btn:hover{background:#242838}
+.btn i{width:16px;height:16px}
+.btn.ok{background:var(--accent);color:#04121f}
+.btn.ok:hover{filter:brightness(1.08)}
+.approval .btn.ok{background:#4ade80;color:#03140a}
+.meter{display:flex;align-items:center;gap:3px;height:34px;justify-content:center}
+.meter span{width:4px;border-radius:3px;background:var(--accent);height:4px;transition:height .08s}
+.voice textarea{display:none;width:100%;resize:none;background:#12141d;border:1px solid #23273a;border-radius:10px;padding:8px 10px;outline:none;margin-bottom:8px;user-select:text}
+.voice textarea:focus{border-color:var(--accent)}
+.voice.preview textarea{display:block}
+.voice.preview .meter{display:none}
+.voice #vBtns{display:none}.voice.preview #vBtns{display:flex}
+
+/* compositore */
+.composer{display:flex;align-items:flex-end;gap:4px;padding:8px 10px 10px;border-top:1px solid #12141d}
+.composer textarea{flex:1;resize:none;max-height:110px;min-height:38px;line-height:20px;overflow-y:hidden;background:#12141d;border:1px solid #1f2333;border-radius:14px;padding:8px 12px;outline:none;user-select:text}
+.composer textarea:focus{border-color:#34405f}
+.composer .ic{width:36px;height:36px;border-radius:12px}
+.composer .send{background:var(--accent);color:#04121f}
+.composer .send:hover{background:var(--accent);filter:brightness(1.1)}
+.composer .send.stop{background:#2a2e40;color:var(--fg)}
+.composer .mic.rec{background:#f43f5e;color:#fff;animation:rec 1.2s ease-in-out infinite}
+@keyframes rec{50%{box-shadow:0 0 0 6px rgba(244,63,94,.18)}}
+.composer .tts.on{color:var(--accent);background:rgba(124,196,255,.1)}
+
+/* impostazioni */
+.settings{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s var(--ease);z-index:6}
+.settings.show{transform:none}
+.set-h{display:flex;align-items:center;gap:6px;padding:0 10px 6px}
+.set-tabs{display:flex;gap:4px;padding:0 14px 10px;overflow-x:auto;flex:none;scrollbar-width:none}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:12.5px;transition:background .15s,color .15s}
+.set-tabs button:hover{color:var(--fg);background:var(--hover)}
+.set-tabs button.on{background:#26304d;border-color:#26304d;color:var(--fg)}
+.set-body{flex:1;overflow:auto;padding:0 16px 10px}
+section{border-top:1px solid #15171f;padding:10px 0 12px}
+section:first-child{border-top:0}
+h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+label{display:block;margin-bottom:9px;color:#c9cde0;font-size:12.5px}
+label input:not([type=checkbox]):not([type=range]),label select{display:block;width:100%;margin-top:4px;background:#12141d;border:1px solid #23273a;border-radius:10px;padding:7px 10px;outline:none;user-select:text}
+label input:focus,label select:focus{border-color:var(--accent)}
+label input[type=range]{display:block;width:100%;margin-top:6px;accent-color:var(--accent)}
+.tog{display:flex;align-items:center;gap:10px;cursor:pointer}
+.tog input{appearance:none;width:34px;height:20px;border-radius:999px;background:#2a2e40;position:relative;flex:none;cursor:pointer;transition:background .2s;margin:0}
+.tog input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.tog input:checked{background:var(--accent)}
+.tog input:checked::after{transform:translateX(14px)}
+.seg{display:flex;background:#12141d;border:1px solid #23273a;border-radius:11px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;padding:6px;border-radius:8px;color:var(--muted);font-size:12.5px}
+.seg button.on{background:#262b3e;color:var(--fg)}
+.help{color:var(--muted);font-size:11.5px;margin:2px 0 0}
+.help code{background:#1d2030;border-radius:4px;padding:0 4px}
+.res{flex:1;font-size:12px;color:var(--muted)}
+.res.ok{color:var(--ok)}.res.err{color:#f87171}
+.bar-p{height:4px;border-radius:4px;background:#1b1e2b;overflow:hidden;margin:6px 0 10px;display:none}
+.bar-p.show{display:block}
+.bar-p div{height:100%;width:0;background:var(--accent);transition:width .1s}
+.set-f{padding:10px 12px 12px;border-top:1px solid #15171f}
+/* chiusa e a riposo: solo gli occhi, al centro */
+.island.collapsed:not(.active) .bar{justify-content:center;padding:0}
+.island.collapsed:not(.active) .status{display:none}
+/* voce compatta: la tacca si allunga solo per l'anteprima di quello che ha capito e per la risposta scritta */
+.mini{display:none;position:absolute;left:22px;right:22px;top:calc(var(--barh, 38px) + 6px);opacity:0;transition:opacity .25s .12s}
+.island.has-mini.collapsed .mini{display:block;opacity:1}
+.island.has-mini.collapsed .status{display:none}
+.mini-q{display:none;font-size:11.5px;color:#7a819a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+.mini-txt{font-size:14.5px;line-height:1.42;color:#eef1f8;max-height:42px;overflow:hidden;transition:transform .5s cubic-bezier(.6,-.25,.7,.25),opacity .42s;transform-origin:50% 0;user-select:text}
+.mini-txt.eaten{transform:translate(0,-44px) scale(.04);opacity:0}
+.mini-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.mini-keys{flex:1;min-width:0;font-size:11.5px;line-height:1.45;color:#8b92aa}
+.mini-keys kbd{font:500 10.5px Consolas,ui-monospace,monospace;background:#151a27;border:1px solid #2a3147;border-bottom-width:2px;border-radius:5px;padding:0 4px;color:#dbe3f3}
+.mini-ok,.mini-no{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#1b1e2b;flex:none}
+.mini-ok{background:#4ade80;color:#03140a}
+.mini-ok i,.mini-no i{width:15px;height:15px}
+.mini-timer{display:none;height:4px;border-radius:2px;background:#1b2130;margin-top:12px;overflow:hidden}
+.mini-timer i{display:block;height:100%;width:100%;background:#4ade80;border-radius:2px}
+.mini-foot{display:none;font-size:11.5px;color:#8b92aa;margin-top:8px}
+.island.mini-auto .mini-row{display:none}.island.mini-auto .mini-timer,.island.mini-auto .mini-foot{display:block}
+.island.mini-reply .mini-q,.island.mini-reply .mini-foot{display:block}.island.mini-reply .mini-row{display:none}
+/* risposta nella tacca: si scorre con la rotellina, dentro le stesse misure; sfuma sopra e sotto quando c'è altro testo */
+.island.mini-reply .mini-txt,.island.mini-ap .mini-txt{max-height:66px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;transition:none}
+.island.mini-reply .mini-txt::-webkit-scrollbar,.island.mini-ap .mini-txt::-webkit-scrollbar{display:none}
+.island.mini-reply .mini-txt.fade-bot,.island.mini-ap .mini-txt.fade-bot{-webkit-mask:linear-gradient(#000 68%,transparent)}
+.island.mini-reply .mini-txt.fade-top,.island.mini-ap .mini-txt.fade-top{-webkit-mask:linear-gradient(transparent,#000 32%)}
+.island.mini-reply .mini-txt.fade-top.fade-bot,.island.mini-ap .mini-txt.fade-top.fade-bot{-webkit-mask:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+
+/* voce locale */
+.row2.wrap{flex-wrap:wrap;margin-bottom:9px}
+.sub{display:none;border:1px solid #23273a;border-radius:12px;padding:10px;margin:0 0 10px;background:#0c0d13}
+.sub.show{display:block}
+label textarea{display:block;width:100%;margin-top:4px;background:#12141d;border:1px solid #23273a;border-radius:10px;padding:7px 10px;outline:none;resize:vertical;user-select:text}
+label input[type=file]{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.inst{display:none;margin-bottom:10px}.inst.show{display:block}
+.confirm{display:none;border:1px solid #3a3320;background:#15130b;border-radius:12px;padding:10px;margin-bottom:9px;font-size:12.5px;color:#e9dfc0}
+.confirm.show{display:block}
+.confirm ul{margin:6px 0 8px;padding-left:18px}
+.row2.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.row2.two label{margin:0}
+/* aggiornamenti: pallino verde sulle impostazioni e avviso in fondo */
+.ic{position:relative}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+#updDot{position:absolute;top:5px;right:5px;display:none}
+#updDot.show{display:block}
+.upd{display:none;align-items:center;gap:8px;margin:0 12px 8px;padding:8px 10px;border:1px solid #1d3b2a;background:#0b1510;border-radius:12px;font-size:12.5px;color:#c9f0d6}
+.upd.show{display:flex}
+.upd span:nth-child(2){flex:1;min-width:0}
+.set-f{display:flex;align-items:center;gap:10px}
+.ver{margin-left:auto;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.25}
+.newver{display:none;font-size:11.5px;color:#4ade80;padding:0;text-decoration:underline;text-underline-offset:2px}
+.newver.show{display:block}
+.newver:hover{color:#86efac}
+.about .about-name{margin:0 0 6px;font-size:13px}
+.about .help{margin:0 0 8px}
+
+/* impostazioni: un solo ritmo verticale. Ogni sezione (e ogni gruppo dentro) è una colonna con 10 px tra
+   gli elementi; niente margini sui singoli pezzi, così le distanze sono uguali ovunque. */
+.set-body section{display:flex;flex-direction:column;gap:10px;padding:14px 0 16px}
+.set-body section [data-show],#lNotInstalled,#lInstalled{display:flex;flex-direction:column;gap:10px}
+.set-body h3{margin:0 0 2px}
+.set-body label,.set-body .seg,.set-body .help,.set-body .row2,.set-body .row2.wrap,.about .about-name,.about .help,.inst,.confirm,.sub{margin:0}
+.sub.show{display:flex;flex-direction:column;gap:10px}
+.inst.show{display:flex;flex-direction:column;gap:6px}
+.bar-p{margin:0}
+.set-body .help + .row2,.set-body .row2 + .help{margin-top:-2px}
+.tog span{line-height:1.35}
+.logbox{display:none;margin:0;max-height:220px;overflow:auto;background:#0b0c12;border:1px solid #23273a;border-radius:10px;padding:8px 10px;font:11px/1.45 ui-monospace,Consolas,monospace;color:#b9bfd4;white-space:pre-wrap;word-break:break-word;user-select:text}
+.logbox.show{display:block}
+
+/* impostazioni, versione compatta: interruttori a pulsante che si illuminano, coppie affiancate,
+   "?" con la spiegazione al passaggio del mouse, Informazioni a scomparsa */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.pair > *{min-width:0}
+.chip{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #23273a;border-radius:11px;background:#12141d;color:var(--muted);cursor:pointer;transition:background .15s,border-color .15s,color .15s;user-select:none}
+.chip input{appearance:none;flex:none;width:8px;height:8px;margin:0;border-radius:50%;background:#3a3f55;transition:background .15s,box-shadow .15s;cursor:pointer}
+.chip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip:hover{border-color:#353a52;color:#c9cde0}
+.chip:has(input:checked){background:rgba(124,196,255,.12);border-color:rgba(124,196,255,.55);color:var(--fg)}
+.chip:has(input:checked) input{background:var(--accent);box-shadow:0 0 0 3px rgba(124,196,255,.2)}
+.chip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.pair .btn{height:36px;font-size:12.5px}
+.q{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;border-radius:50%;border:1px solid #3a3f55;color:var(--muted);font:600 10px/1 system-ui,sans-serif;font-style:normal;cursor:help;vertical-align:1px;margin-left:3px;text-transform:none;letter-spacing:0}
+.q:hover{border-color:var(--accent);color:var(--accent)}
+.tip{position:fixed;z-index:50;max-width:240px;padding:7px 9px;border-radius:9px;background:#1b1e2b;border:1px solid #2c3146;color:#d9dcea;font-size:11.5px;line-height:1.4;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 8px 24px -8px #000}
+.tip.show{opacity:1}
+.keyrow{display:flex;gap:8px;align-items:flex-end}
+.keyrow label{flex:1;min-width:0}
+.btn.sm{flex:none;height:33px;padding:0 14px;font-size:12px}
+#sTestRes:empty{display:none}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#c9cde0;font-size:12.5px}
+.bday{display:flex;gap:6px;margin-top:4px}
+.bday select{background:#12141d;border:1px solid #23273a;border-radius:10px;padding:6px 8px;outline:none}
+.bday select:focus{border-color:var(--accent)}
+#sBDay{flex:0 0 86px;min-width:0}#sBMonth{flex:1;min-width:0}
+.about details summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
+.about details summary::-webkit-details-marker{display:none}
+.about details summary h3{margin:0}
+.about details summary .about-name{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.about details summary::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .2s var(--ease);margin:0 3px 0 2px}
+.about details[open] summary::after{transform:rotate(45deg)}
+.about-body{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+#sTtsRes:empty{display:none}
+.keyrow > .q{align-self:center}
+.keyrow > #lInstall{flex:1}
+.btn.sm.try{white-space:nowrap}
+.set-body section label[data-show]{display:block}
+/* se l'elemento accanto è nascosto (es. voce di Windows: niente "Spegni la voce dopo"), l'altro prende tutta la riga */
+.pair:has(> [style*="display: none"]) > :not([style*="display: none"]){grid-column:1/-1}
+
+/* impostazioni con modifiche non salvate: compare "Annulla" e il pulsante Salva si fa notare */
+.set-f .undo{display:none}
+.set-f.dirty .undo{display:inline-flex}
+.set-f.dirty #sSave{box-shadow:0 0 0 2px rgba(124,196,255,.35)}
+.set-f #sSave{flex:1}
+
+/* campi delle scorciatoie: si registrano premendo i tasti */
+input.keycap{cursor:pointer;font-family:ui-monospace,Consolas,monospace;caret-color:transparent}
+input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent);color:var(--accent)}
+
+/* azioni raggruppate: le ultime 3 visibili (la più vecchia sbiadita), le altre in un gruppo che si apre */
+.act.faded{opacity:.45}
+.act-fold{align-self:stretch;display:flex;flex-direction:column;gap:inherit}
+.act-more{align-self:flex-start;display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:7px;color:var(--muted);font-size:12px}
+.act-more:hover{background:var(--hover);color:var(--fg)}
+.act-more i,.chev{width:14px;height:14px;flex:none;transition:transform .2s var(--ease)}
+.act-fold.open .act-more i{transform:rotate(90deg)}
+.act-list{display:none;flex-direction:column;gap:inherit}
+.act-fold.open .act-list{display:flex}
+.act-fold.open + .act.faded{opacity:1}
+
+/* stessa freccina ovunque: chiusa punta a destra, aperta ruota verso il basso (come "Altre sessioni") */
+.about details summary::after{display:none}
+.about details summary .chev{width:16px;height:16px;color:var(--muted)}
+.about details[open] summary .chev{transform:rotate(90deg)}
+.sel{position:relative;display:block}
+.sel select{appearance:none;-webkit-appearance:none;width:100%;padding-right:30px}
+.sel .chev{position:absolute;right:10px;top:50%;width:15px;height:15px;margin-top:-7.5px;color:var(--muted);pointer-events:none}
+.sel.open .chev{transform:rotate(90deg);color:var(--fg)}
+/* via libera nella tacca */
+.island.mini-ap .mini-q{color:#e3e7f2;font-size:12.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:6px}
+.island.mini-ap .mini-txt.code{font:12.5px/1.5 Consolas,ui-monospace,monospace;color:#fda4af;white-space:pre-wrap;word-break:break-word;border-left:2px solid var(--warn);padding-left:10px}
+
+/* ---------- sezione Coding ---------- */
+.modes{display:flex;background:#0d0e14;border:1px solid var(--line);border-radius:10px;padding:2px;margin-right:4px;flex:none}
+.modes[hidden]{display:none}
+.modes button{width:30px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--muted)}
+.modes button i{width:15px;height:15px}
+.modes button.on{background:#26304d;color:var(--fg)}
+.island.coding-mode .sess-btn,.island.coding-mode #newBtn{display:none}
+.sess-btn{flex:0 1 auto}
+.coding-pane{display:none}
+.island.coding-mode .body>*:not(.coding-pane):not(.settings){display:none!important}
+.island.coding-mode .coding-pane{display:flex;flex:1;min-height:0;border-top:1px solid #12141d}
+.cod{display:flex;min-height:0;flex:1}
+.cod-side{width:210px;flex:none;border-right:1px solid #12141d;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.cod-lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 6px 3px}
+.cod-list{display:flex;flex-direction:column;gap:2px}
+.cod-item{text-align:left;padding:7px 9px;border-radius:9px;color:#cfd3e3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cod-item:hover{background:var(--hover)}
+.cod-item.on{background:#171923;color:var(--fg)}
+.cod-item small{display:block;color:var(--muted);font-size:11px}
+.cod-add{text-align:left;padding:7px 9px;border-radius:9px;color:var(--muted);border:1px dashed #262a3a;margin-top:4px}
+.cod-add:hover{color:var(--fg)}
+.cod-addrow{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.cod-addline{display:flex;gap:6px}
+.cod-hint{font-size:11px;color:var(--muted);padding:0 4px;word-break:break-all;user-select:text}
+.cod-hint.err{color:var(--warn)}
+/* albero progetti → sessioni */
+.cod-proj{position:relative;display:flex}
+.cod-proj .cod-item{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding-right:28px}
+.cod-proj .cod-item>i{width:13px;height:13px;color:var(--muted);flex:none;transition:transform .2s var(--ease)}
+.cod-proj.open .cod-item>i{transform:rotate(90deg);color:var(--accent)}
+.cod-proj.open .cod-item{color:var(--fg)}
+.cod-pt{min-width:0;display:flex;flex-direction:column}
+.cod-pt b,.cod-pt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.cod-pt small{color:var(--muted);font-size:10.5px}
+.cod-x{position:absolute;right:4px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:var(--muted);opacity:0}
+.cod-x i{width:12px;height:12px}
+.cod-proj:hover .cod-x{opacity:1}.cod-x:hover{background:#23273a;color:#f87171}
+.cod-sess{display:flex;flex-direction:column;gap:2px;margin:1px 0 6px 14px;padding-left:8px;border-left:1px solid #1f2230}
+.cod-sess .cod-item{font-size:12.5px;padding:5px 8px}
+.cod-sess .cod-add{margin-top:2px;padding:5px 8px;font-size:12px}
+.cod-add:disabled{opacity:.4;cursor:default}
+.cod-addrow[hidden]{display:none}
+.cod-addrow input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12px;user-select:text}
+.cod-addrow .btn{flex:none}
+.cod-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.cod-work{flex:1;min-width:0;display:flex;flex-direction:column}
+.cod-right{width:44%;flex:none;border-left:1px solid #12141d;overflow-y:auto;padding:10px}
+.cod-banner{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:8px 10px;border-radius:11px;background:#121521;border:1px solid var(--line);font-size:12.5px;color:#cfd3e3}
+.cod-banner[hidden]{display:none}
+.cod-banner.warn{border-color:#5b2a33;background:rgba(251,113,133,.07)}
+.cod-banner span{flex:1}
+.cod-banner .btn{flex:none}
+.cod-banner .bar-p{display:block;flex:1}
+.cod .chat{min-height:0}
+.cod-empty{color:var(--muted);font-size:12.5px;padding:10px 6px}
+.cod-perm code{display:block;white-space:pre-wrap;margin:6px 0 8px;padding:7px 9px;border-radius:8px;background:#000;font-family:Consolas,ui-monospace,monospace;font-size:12.5px;user-select:text}
+.cod-diff{margin:0 12px 6px;max-height:34%;overflow-y:auto}
+.cod-window .cod-diff,.cod-right .cod-diff{margin:0;max-height:none}
+.cod-file{border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden}
+.cod-file summary{display:flex;gap:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;background:#0d0e14;list-style:none}
+.cod-path{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cod-file .add,.cod-patch .a{color:var(--ok)}
+.cod-file .del,.cod-patch .r{color:var(--warn)}
+.cod-patch{margin:0;padding:6px 0;font-family:Consolas,ui-monospace,monospace;font-size:12px;line-height:1.55;overflow-x:auto;user-select:text}
+.cod-patch div{padding:0 10px;white-space:pre}
+.cod-patch .a{background:rgba(74,222,128,.08)}
+.cod-patch .r{background:rgba(251,113,133,.1)}
+.cod-patch .h{color:var(--muted)}
+.cod-mode{align-self:center;color:var(--muted)}
+.cod-mode i{width:17px;height:17px}
+.cod-mode.all{color:#fbbf24;background:rgba(251,191,36,.1)}
+.cod-comp .mic.on{color:var(--warn)}
+.cod-comp [hidden]{display:none}
+/* finestra Coding staccata */
+body.cod-win{background:#000;height:100%;display:flex}
+body.cod-win .cod{height:100vh}
+.settings .note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
+.imp{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d0e14}
+.imp[hidden],.set-body[hidden],.set-body section[hidden]{display:none}
+
+.cod-window .cod-main{flex-direction:row}
+.cod-tabs{align-self:flex-start;margin-bottom:8px}
+.cod-preview{display:flex;flex-direction:column;gap:8px;height:calc(100% - 44px)}
+.cod-preview[hidden],.cod-diff[hidden]{display:none}
+.cod-prevbar{display:flex;gap:6px;align-items:center}
+.cod-prevbar input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12.5px;user-select:text}
+.cod-prevbar .btn{flex:none}
+.cod-preview iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+.island:not(.coding-mode) .coding-pane{display:none!important}
+
+</style>
+</head>
+<body class="cod-win">
+<div id="cod" style="flex:1;display:flex;min-width:0"></div>
+<script>
+/* Lingua dell'interfaccia: italiano (i testi scritti nel codice) o inglese.
+   T("testo italiano", {variabili}) restituisce il testo nella lingua scelta; i {nomi} tra graffe si sostituiscono.
+   I testi fissi della pagina (index.html) si traducono una volta all'avvio con translatePage().
+   Cambiando lingua l'app si ricarica, così niente resta a metà. */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const EN = {
+    // barra, chat, menu
+    "Sessioni": "Sessions", "Nuova conversazione": "New conversation", "Tieni aperta": "Keep open", "Altro": "More", "Impostazioni": "Settings",
+    "Fissate": "Pinned", "Dall'isola": "From the island", "Altre sessioni": "Other sessions", "Cerca nelle sessioni…": "Search sessions…",
+    "Risposte a voce": "Spoken replies", "Scrivi a Iris…": "Write to Iris…", "Premi e parla": "Push to talk", "Invia": "Send", "Ferma": "Stop",
+    "Risposte a voce: attive": "Spoken replies: on", "Risposte a voce: spente": "Spoken replies: off",
+    "Ti ascolto…": "Listening…", "Trascrivo…": "Transcribing…", "Sto pensando…": "Thinking…", "Uso uno strumento…": "Using a tool…",
+    "Rispondo…": "Replying…", "Mi serve il via libera": "I need your OK", "Fatto": "Done", "Qualcosa è andato storto": "Something went wrong",
+    "Hermes non raggiungibile": "Hermes can't be reached", "Parlo…": "Speaking…", "Chiedo a un aiutante…": "Asking a helper…",
+    "La richiesta non è andata a buon fine": "The request didn't go through",
+    "ora": "now", "Senza titolo": "Untitled", "Togli dalle fissate": "Unpin", "Fissa in alto": "Pin to top", "Rinomina": "Rename", "Elimina": "Delete",
+    "Ancora nessuna conversazione dall'isola.": "No conversations from the island yet.", "Nessuna sessione trovata.": "No sessions found.",
+    "Clicca di nuovo per eliminare (non si può annullare)": "Click again to delete (can't be undone)",
+    "Rinomina: {e}": "Rename: {e}", "Eliminazione: {e}": "Delete: {e}", "Voce: {e}": "Voice: {e}",
+    "Ciao! Come posso aiutarti?": "Hi! How can I help?", "la scorciatoia": "the shortcut",
+    "Scrivi qui sotto, oppure tieni premuto {k} e parla.": "Type below, or hold {k} and speak.",
+    "Ascolta": "Listen", "Copia": "Copy", "Copiato": "Copied", "1 azione prima": "1 earlier action", "{n} azioni prima": "{n} earlier actions",
+    // via libera e voce
+    "Iris chiede il via libera": "Iris asks for your OK", "Una volta": "Once", "Nega": "Deny", "Iris vuole eseguire questa azione:": "Iris wants to run this action:",
+    "Rifai": "Redo", "Annulla": "Cancel", "rilascia per finire": "release to finish", "clicca di nuovo il microfono per finire": "click the microphone again to finish",
+    "Non ho sentito niente": "I didn't hear anything", "Ho capito questo": "Here's what I heard", "correggi se serve": "fix it if needed",
+    // nomi degli strumenti e delle provenienze
+    "terminale": "terminal", "leggo un file": "reading a file", "scrivo un file": "writing a file", "cerco sul web": "searching the web",
+    "memoria": "memory", "casa": "home", "posta": "mail", "calendario": "calendar", "attività": "tasks", "eseguo codice": "running code",
+    "guardo un'immagine": "looking at an image", "chiedo a un aiutante": "asking a helper", "cerco nelle conversazioni": "searching conversations",
+    "abilità": "skills", "lavori programmati": "scheduled jobs", "isola": "island", "pannello": "dashboard",
+    // impostazioni
+    "Indirizzo": "Address", "Chiave API": "API key", "Prova la connessione con Hermes": "Test the connection to Hermes",
+    "Si incolla una volta. Viene salvata nel Gestore credenziali di Windows, mai in un file, e non si rivede.": "Paste it once. It's stored in Windows Credential Manager, never in a file, and you won't see it again.",
+    "Voce → testo": "Speech → text", "Sul mio PC": "On my PC", "Server Whisper": "Whisper server", "Modello": "Model",
+    "large-v3-turbo · 574 MB · consigliato con scheda video": "large-v3-turbo · 574 MB · best with a graphics card",
+    "small · 190 MB · più leggero, va anche senza scheda video": "small · 190 MB · lighter, works without a graphics card",
+    "Scarica": "Download", "Tipo di server": "Server type", "Compatibile OpenAI · /v1/audio/transcriptions": "OpenAI-compatible · /v1/audio/transcriptions",
+    "Chiave (se serve)": "Key (if needed)", "Invia subito": "Send right away", "Voce compatta": "Compact voice",
+    "Con l'isola chiusa la scorciatoia premi e parla non apre la chat: la tacca si allarga appena per ascoltarti, ti fa vedere cosa ha capito e mostra lì la risposta. Per mandare: Invio, la spunta o un tocco breve della scorciatoia; Esc annulla; tenerla premuta di nuovo fa riparlare. Anche il via libera si dà lì: Invio una volta, Esc nega; clic sugli occhi per vedere tutto.": "With the island closed, the push-to-talk shortcut doesn't open the chat: the notch widens just enough to listen, shows what it heard and shows the reply right there. To send: Enter, the check mark or a short tap of the shortcut; Esc cancels; holding it again lets you speak again. Approvals happen there too: Enter allows once, Esc denies; click the eyes to see everything.",
+    "{a} o un tocco della scorciatoia: manda · {b} annulla · tienila premuta per rifare": "{a} or a tap of the shortcut: send · {b} cancel · hold it to speak again", "Invio": "Enter",
+    "Invio o un tocco della scorciatoia": "Enter or a tap of the shortcut", "Esc per fermarla prima che parta": "Esc to stop it before it goes",
+    "Clicca sugli occhi per aprire la chat": "Click the eyes to open the chat", "Tu": "You", "Annullato": "Cancelled",
+    "{a} una volta · {b} nega · clic sugli occhi per vedere tutto": "{a} once · {b} deny · click the eyes to see it all",
+    "Quello che dici parte appena smetti di parlare, senza l'anteprima da correggere.": "What you say is sent as soon as you stop talking, without the preview to fix it.",
+    "Libera la scheda video dopo": "Free the graphics card after",
+    "Se non parli per questo tempo, il modello di trascrizione esce dalla memoria della scheda video. Alla volta dopo si ricarica da solo in un paio di secondi. «Mai» lo tiene sempre pronto.": "If you don't speak for this long, the transcription model leaves the graphics card memory. Next time it reloads by itself in a couple of seconds. “Never” keeps it always ready.",
+    "2 minuti fermo": "2 idle minutes", "10 minuti fermo": "10 idle minutes", "30 minuti fermo": "30 idle minutes", "mai": "never",
+    "Testo → voce": "Text → speech", "Volume della voce:": "Voice volume:",
+    "Quanto forte parla Iris (e quanto forte suona l'avviso di arrivo). Cambia subito: alla fine del cursore senti un piccolo suono di prova.": "How loud Iris speaks (and how loud the arrival chime is). It changes right away: when you let go of the slider you hear a short test sound.",
+    "Leggi ad alta voce": "Read aloud", "Iris legge le risposte appena arrivano. Si cambia anche dall'altoparlante vicino al campo di testo.": "Iris reads replies as they arrive. You can also toggle it with the speaker next to the text box.",
+    "Suono di arrivo": "Arrival chime", "Un breve suono quando arriva una risposta.": "A short sound when a reply arrives.",
+    "Voce di Windows": "Windows voice", "Server TTS": "TTS server", "Scarica la voce locale (circa 85 MB)": "Download the local voice (about 85 MB)",
+    "Voce italiana che gira sul tuo PC con Piper, sul processore: va bene anche su computer poco potenti e non serve la scheda video. Si scarica una volta, circa 85 MB tra programma e voce.": "A voice that runs on your PC with Piper, on the processor: fine on modest computers, no graphics card needed. Downloaded once, about 85 MB for program and voice.",
+    "Voce": "Voice", "Fai sentire una frase di prova": "Play a test sentence", "Prova voce": "Try voice",
+    "Server compatibile OpenAI (/v1/audio/speech): per esempio Piper o Kokoro dietro openedai-speech, Kokoro-FastAPI o speaches.": "OpenAI-compatible server (/v1/audio/speech): for example Piper or Kokoro behind openedai-speech, Kokoro-FastAPI or speaches.",
+    "es. it_IT-paola-medium": "e.g. en_US-lessac-medium", "Velocità": "Speed", "Spegni la voce dopo": "Turn the voice off after",
+    "Se non la usi per questo tempo, la voce locale si spegne e libera la memoria della scheda video (circa 2,5 GB). Alla frase dopo si riaccende da sola, con qualche secondo di attesa. «Mai» la tiene sempre pronta.": "If unused for this long, the local voice turns off and frees memory. It starts again by itself on the next sentence, after a few seconds. “Never” keeps it always ready.",
+    "Isola": "Island",
+    "Per spostarla tienila premuta e trascinala. Tirata giù dal bordo si stacca e diventa una bolla, anche su un altro schermo; riportata in cima torna tacca. Da aperta si prende dagli occhi.": "To move it, press and drag. Pulled down from the edge it pops off into a bubble, even on another screen; brought back to the top it's a notch again. When open, grab it by the eyes.",
+    "Si apre": "Opens", "passando sopra, subito": "on hover, right away", "passando sopra, dopo 0,6 s": "on hover, after 0.6 s",
+    "passando sopra, dopo 1 s": "on hover, after 1 s", "passando sopra, dopo 1,5 s": "on hover, after 1.5 s", "passando sopra, dopo 2 s": "on hover, after 2 s",
+    "solo con un clic": "only on click", "Si richiude": "Closes", "dopo 0,7 s": "after 0.7 s", "dopo 1 s": "after 1 s", "dopo 1,5 s": "after 1.5 s",
+    "dopo 2 s": "after 2 s", "dopo 3 s": "after 3 s", "dopo 5 s": "after 5 s", "Occhi che seguono": "Eyes follow the mouse",
+    "Gli occhi guardano il puntatore del mouse quando gli passi vicino.": "The eyes look at the mouse pointer when it passes nearby.",
+    "Rimettila al centro": "Put it back in the center", "Scorciatoie": "Shortcuts",
+    "Clicca nel campo e premi la combinazione di tasti che vuoi usare: si scrive da sola. Serve almeno un tasto tra Ctrl, Alt, Shift e Win (oppure un tasto F1-F24). Esc annulla.": "Click the field and press the key combination you want: it's written for you. It needs at least one of Ctrl, Alt, Shift and Win (or an F1-F24 key). Esc cancels.",
+    "Apri l'isola": "Open the island", "Clicca e premi i tasti": "Click and press the keys", "Generale": "General", "Lingua": "Language",
+    "Lingua dell'app, delle voci locali e della trascrizione. Cambiandola l'app si ricarica.": "Language of the app, the local voices and transcription. Changing it reloads the app.",
+    "Il tuo compleanno": "Your birthday", "Facoltativo. Quel giorno Iris ti fa gli auguri con i coriandoli.": "Optional. On that day Iris celebrates with confetti.",
+    "Giorno": "Day", "Mese": "Month", "giorno": "day", "mese": "month", "Avvia con Windows": "Start with Windows", "Iris Notch parte da sola quando accendi il PC.": "Iris Notch starts by itself when you turn on the PC.",
+    "Cornice nera:": "Black frame:",
+    "Quanto spazio nero resta tra gli occhi e il bordo dell'isola chiusa. Più è alto, più l'isola è grande e gli occhi stanno al centro di una cornice più spessa. Con «Mostra l'area» (in Debug) si vede bene dove arrivano.": "How much black space there is between the eyes and the edge of the closed island. The higher, the bigger the island. “Show the area” (in Debug) shows exactly where they reach.",
+    "Dimensione": "Size", "Ingrandisce o rimpicciolisce tutta l'app insieme: isola, occhi, chat e impostazioni, a piccoli passi da −3 a +4 (0 è la grandezza normale). Si vede subito; si tiene con Salva.": "Makes the whole app bigger or smaller: island, eyes, chat and settings, in small steps from −3 to +4 (0 is the normal size). You see it right away; Save keeps it.",
+    "Piccola": "Small", "Normale": "Normal", "Grande": "Large", "−3 · la più piccola": "−3 · smallest", "0 · normale": "0 · normal", "+4 · la più grande": "+4 · largest", "Debug e prove": "Debug and tests", "Modalità debug": "Debug mode",
+    "Registra nel log tutte le azioni, non solo gli errori. Il log non contiene mai le chiavi; il testo dei messaggi ci finisce solo con questa modalità accesa.": "Logs every action, not just errors. The log never contains your keys; message text goes into it only with this mode on.",
+    "Mostra l'area": "Show the area", "Colora l'area dove si muovono le animazioni, per vedere il bordo nero. Non viene salvato.": "Colors the area where animations move, to see the black frame. Not saved.",
+    "Ultimi errori": "Latest errors", "Cartella dei log": "Log folder", "Animazioni personali": "Your animations",
+    "File .json nella cartella animazioni: occhi e forme descritti a momenti chiave, niente codice. Nella cartella ci sono la GUIDA.md con tutte le regole e un esempio da copiare.": ".json files in the animations folder: eyes and shapes described at key moments, no code. The folder has a GUIDA.md (in Italian) with every rule and an example to copy.",
+    "Cartella": "Folder", "Ricarica": "Reload", "Prova le mie": "Try mine", "Informazioni": "About",
+    "© 2026 Variety Project. Gratis da usare, modificare e condividere per scopi non commerciali (licenza PolyForm Noncommercial 1.0.0). Venderlo o usarlo in un prodotto a pagamento richiede il nostro permesso.": "© 2026 Variety Project. Free to use, modify and share for non-commercial purposes (PolyForm Noncommercial 1.0.0 license). Selling it or using it in a paid product requires our permission.",
+    "I tuoi dati.": "Your data.",
+    "Niente account, niente statistiche, niente tracciamento. Le conversazioni vanno solo al server Hermes che hai indicato. La voce viene trascritta sul tuo PC (o sul tuo server Whisper). Le chiavi restano nel Gestore credenziali di Windows. Internet serve solo per scaricare i modelli quando lo chiedi e per controllare se c'è una versione nuova.": "No account, no statistics, no tracking. Conversations go only to the Hermes server you set. Your voice is transcribed on your PC (or your Whisper server). Keys stay in Windows Credential Manager. The internet is used only to download models when you ask and to check for a new version.",
+    "Licenza": "License", "Crediti": "Credits", "Codice": "Code",
+    "Iris Notch è un progetto indipendente: non è affiliato a Nous Research (Hermes Agent) né al progetto Piper. Il programma è fornito così com'è, senza garanzie.": "Iris Notch is an independent project, not affiliated with Nous Research (Hermes Agent) or the Piper project. The program is provided as is, without warranty.",
+    "Apri su GitHub": "Open on GitHub", "Nuova versione {v}": "New version {v}", "Apri la pagina della versione nuova su GitHub": "Open the new version's page on GitHub", "Salva": "Save", "Salvato": "Saved", "Annulla le modifiche non salvate": "Discard unsaved changes",
+    "Automatica (italiana)": "Automatic (English)", "Scaricato": "Downloaded", "Non ancora scaricato": "Not downloaded yet",
+    "C'è ancora la vecchia voce locale": "The old local voice is still there", "Non ora": "Not now", "Elimino…": "Deleting…",
+    "da scaricare ({mb} MB)": "to download ({mb} MB)", "Scarico la voce {v}?": "Download the voice {v}?", "Dimensione: {mb} MB": "Size: {mb} MB",
+    "Voce caricata e pronta.": "Voice loaded and ready.", "Si accende alla prima frase.": "It starts with the first sentence.",
+    "Ultima frase: {c} s di calcolo per {a} s di voce ({k})": "Last sentence: {c} s of computing for {a} s of speech ({k})",
+    "{k}× più veloce del parlato": "{k}× faster than speech", "più lenta del parlato: andrà a singhiozzo": "slower than speech: it will stutter",
+    "Scarico la voce locale?": "Download the local voice?",
+    "Dimensione: circa 85 MB (programma Piper 22 MB + voce {v} 61 MB)": "Size: about 85 MB (Piper program 22 MB + {v} voice 61 MB)",
+    "Gira sul processore: va bene anche su PC poco potenti, niente scheda video": "Runs on the processor: fine on modest PCs, no graphics card",
+    "Si installa nella cartella dell'app, non tocca il resto del PC": "Installed in the app's folder, it doesn't touch the rest of the PC",
+    "occupa {g} GB e non serve più.": "it takes {g} GB and isn't needed anymore.", "Uso: {t}": "Using: {t}",
+    "•••••••• salvata (scrivi per cambiarla)": "•••••••• saved (type to change it)", "incolla la chiave": "paste the key", "•••••••• salvata": "•••••••• saved",
+    "Provo…": "Testing…", "non risponde": "not responding",
+    "Raggiungibile, ma mancano: {m} (Hermes da aggiornare)": "Reachable, but missing: {m} (Hermes needs an update)", "Collegata": "Connected",
+    "Preparo la voce… (la prima volta ci vuole un po')": "Preparing the voice… (the first time takes a while)",
+    "Ciao, sono Iris. Così suona la mia voce.": "Hi, I'm Iris. This is how my voice sounds.", "vuoto": "empty", "Voce locale": "Local voice",
+    "C'è una versione nuova su GitHub: {v}": "There's a new version on GitHub: {v}", "versione {v}": "version {v}",
+    "{n} caricate": "{n} loaded", " · {n} con errori (vedi Ultimi errori)": " · {n} with errors (see Latest errors)",
+    "Nessuna animazione nella cartella": "No animations in the folder",
+    "gennaio": "January", "febbraio": "February", "marzo": "March", "aprile": "April", "maggio": "May", "giugno": "June", "luglio": "July",
+    "agosto": "August", "settembre": "September", "ottobre": "October", "novembre": "November", "dicembre": "December",
+    // demo
+    "Apri / chiudi": "Open / close", "Tieni premuto: parla": "Hold: talk", "Chiedi il meteo": "Ask the weather", "Azione con via libera": "Action with approval",
+    "Hermes irraggiungibile": "Hermes unreachable", "Easter egg": "Easter egg",
+    "Che tempo fa domani a Roma?": "What's the weather tomorrow in Rome?", "Segna nel budget la bolletta della luce": "Add the electricity bill to the budget",
+    // sezione Coding
+    "Aggiungi cartella": "Add folder", "Aggiungi la cartella di un progetto per iniziare.": "Add a project folder to start.", "Aggiungi": "Add",
+    "Ancora nessuna sessione.": "No sessions yet.", "Anteprima": "Preview", "Apri": "Open",
+    "Cartella di rete: funziona, ma è più lenta (npm install, letture di molti file).": "Network folder: it works, but it's slower (npm install, reading many files).",
+    "Chiedi prima": "Ask first", "Consenti tutto": "Allow all", "Consenti una volta": "Allow once", "Chiudi": "Close", "Errore": "Error",
+    "Connessione con OpenCode persa": "Lost connection to OpenCode", "File modificati · {n}": "Changed files · {n}", "File": "Files",
+    "Incolla il percorso, es. D:\\Progetti\\app": "Paste the path, e.g. D:\\Projects\\app", "Installa": "Install",
+    "L'anteprima apre solo indirizzi http:// o https://": "The preview only opens http:// or https:// addresses",
+    "Nessun file modificato in questa sessione.": "No files changed in this session.", "Nuova sessione": "New session",
+    "OpenCode non è partito: {e}": "OpenCode didn't start: {e}", "Per usare il Coding serve OpenCode (circa 80 MB).": "Coding needs OpenCode (about 80 MB).",
+    "Permessi di questa sessione": "Permissions for this session", "Progetti": "Projects", "Ricarica": "Reload", "Riprova": "Retry",
+    "Scarico OpenCode…": "Downloading OpenCode…", "Scrivi cosa deve fare nel progetto…": "Tell it what to do in the project…", "Vuole il tuo permesso": "It needs your permission",
+    "Chiavi nel file: {n}": "Keys in the file: {n}", "Configurazione importata": "Configuration imported",
+    "Dov'è «{n}» su questo PC? (vuoto = salta)": "Where is “{n}” on this PC? (empty = skip)", "Hermes: {u}": "Hermes: {u}", "Importa": "Import",
+    "Non ancora scaricato (circa 80 MB)": "Not downloaded yet (about 80 MB)", "Provo…": "Testing…", "Raggiungibile · modelli: {m}": "Reachable · models: {m}",
+    "Salvato in {p}": "Saved to {p}", "Riscarica": "Download again", "Versione {v} · scaricato": "Version {v} · downloaded", "llama.cpp: {u}": "llama.cpp: {u}",
+    "Impostazioni Coding": "Coding settings", "Impostazioni Coding ›": "Coding settings ›", "Sezione Coding": "Coding section",
+    "Mostra la sezione Coding": "Show the Coding section", "Configurazione": "Configuration", "Includi le chiavi API": "Include API keys", "Includi progetti": "Include projects",
+    "Esporta…": "Export…", "Importa…": "Import…", "Modello": "Model", "Indirizzo llama.cpp": "llama.cpp address", "Cartella progetti predefinita": "Default projects folder",
+    "Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.": "Allow all: runs commands without asking, only in this session. Click to go back to Ask first.",
+    "Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).": "Ask first: terminal commands wait for your OK. Click for Allow all (this session only).",
+    "Nuovo progetto": "New project", "Nome, oppure percorso di una cartella": "Name, or path of a folder", "Crea": "Create",
+    "Nuove cartelle in: {d}": "New folders in: {d}", "Usa la cartella: {d}": "Uses the folder: {d}", "Crea la cartella: {d}": "Creates the folder: {d}",
+    "Togli dall'elenco (la cartella resta sul disco)": "Remove from the list (the folder stays on disk)", "Ancora nessun progetto.": "No projects yet.",
+    "Permessi": "Permissions", "Apri in finestra": "Open in window",
+    "Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.": "Projects with OpenCode, kept apart from the Hermes chat. When off, it disappears from the island and OpenCode is never downloaded or started.",
+    "Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.": "Move your settings to another PC with a file. API keys go in only if you tick the box: keep the file safe.",
+    "Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.": "OpenAI-compatible server, ending in /v1. Use the same model as Hermes: llama.cpp keeps one loaded at a time.",
+    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. L'icona a scudo accanto alla chat passa a «Consenti tutto» (fulmine), solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. The shield icon next to the chat switches to “Allow all” (lightning bolt), only for the open session.",
+  };
+  let lang = "it";
+  function T(s, vars) {
+    let r = lang === "en" && EN[s] != null ? EN[s] : s;
+    if (vars) r = r.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+    return r;
+  }
+  // testi fissi della pagina: nodi di testo e attributi (title, placeholder, suggerimenti); le parti che riempie il codice si saltano
+  const SKIP = new Set(["chat", "menuPinned", "menuMine", "menuOthers", "sLog", "eyes", "desk"]);
+  function translatePage(root) {
+    if (lang === "it") return;
+    const walk = (el) => {
+      if (SKIP.has(el.id) || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "svg") return;
+      for (const a of ["title", "placeholder", "data-tip", "aria-label"]) { const v = el.getAttribute && el.getAttribute(a); if (v && EN[v.trim()]) el.setAttribute(a, EN[v.trim()]); }
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t && EN[t]) n.nodeValue = n.nodeValue.replace(t, EN[t]); }
+        else if (n.nodeType === 1) walk(n);
+      }
+    };
+    walk(root || document.body);
+  }
+  // senza una scelta salvata: la lingua di Windows (italiano → italiano, tutto il resto → inglese)
+  const guess = () => (/^it\b/i.test(navigator.language || "it") ? "it" : "en");
+  Iris.i18n = {
+    T, translatePage, guess,
+    get lang() { return lang; },
+    setLang(l) {
+      lang = l === "en" ? "en" : "it"; Iris.lang = lang; document.documentElement.lang = lang;
+      try { localStorage.setItem("irisLang", lang); } catch (e) {}
+    },
+  };
+  // l'ultima lingua usata vale da subito, prima che arrivino le impostazioni (che poi la confermano)
+  let cached = null; try { cached = localStorage.getItem("irisLang"); } catch (e) {}
+  Iris.i18n.setLang(new URLSearchParams(location.search).get("lang") || cached || "it");
+})();
+
+</script>
+<script>
+/* Icone a tratto (SVG) condivise da isola e finestra Coding: <i data-i="nome"></i> */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
+    pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    redo: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', popout: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>', bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>', dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+    vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+    voloff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
+    check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+    tool: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  };
+  const icon = (n) => `<i data-i="${n}"><svg viewBox="0 0 24 24">${ICONS[n]}</svg></i>`;
+  function paintIcons(root) { root.querySelectorAll("i[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.i]}</svg>`; }); }
+  Iris.paintIcons = paintIcons;
+  Iris.icon = icon;
+})();
+
+</script>
+<script>
+/* Finto Hermes per la demo nel browser: sessioni, run con eventi, via libera, trascrizione finta.
+   Imita il formato degli eventi di /v1/runs/{id}/events (event, run_id, ... ) letto dal codice di Hermes. */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const now = () => Date.now() / 1000;
+  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [] };
+  const emit = (name, p) => listeners[name].forEach((cb) => cb(p));
+  // lingua della demo: ?lang=en|it nell'indirizzo, poi l'ultima scelta, poi quella del browser
+  const LANG = (() => {
+    const q = new URLSearchParams(location.search).get("lang");
+    let saved = null; try { saved = localStorage.getItem("irisLang"); } catch (e) {}
+    return q === "en" || q === "it" ? q : saved || (/^it\b/i.test(navigator.language || "") ? "it" : "en");
+  })();
+  const L = (it, en) => (LANG === "en" ? en : it);
+
+  let settings = {
+    language: LANG,
+    hermesUrl: "http://hermes.local:8642",
+    hasHermesKey: true,
+    stt: { mode: "local", model: "large-v3-turbo-q5_0", serverType: "openai", serverUrl: "", hasServerKey: false, language: LANG, unloadMinutes: 10, sendWithoutPreview: false, compact: true },
+    tts: { auto: false, chime: true, engine: "local", voice: "", serverUrl: "", serverVoice: "", hasServerKey: false, rate: 1, volume: 1, localVoice: L("paola", "lessac"), unloadMinutes: 10 },
+    shortcuts: { ptt: "Ctrl+Alt+Space", open: "Ctrl+Alt+I" },
+    island: { mode: "top", x: null, y: null, screen: "", open: "hover", zoom: 1, openDelay: 1000, closeDelay: 1500, follow: true, birthday: "", border: 6 },
+    autostart: true,
+    debug: false,
+    islandSessions: [],
+    pinnedLocal: [],
+    coding: { enabled: true, llamaUrl: "http://192.168.41.100:8080/v1", model: "brain", projectsDir: "D:\\Progetti", projects: [{ name: "hub-assistant", path: "D:\\Progetti\\hub-assistant" }, { name: "irisnotch", path: "\\\\nas\\progetti\\irisnotch" }] },
+  };
+  let modelDownloaded = true;
+  let localInstalled = true, oldQwenMb = 0;
+  let localVoices = [
+    { id: "paola", lang: "it", name: L("Paola · donna", "Paola · female"), mb: 61, downloaded: LANG === "it" },
+    { id: "riccardo", lang: "it", name: L("Riccardo · uomo, più leggera", "Riccardo · male, lighter"), mb: 27, downloaded: false },
+    { id: "lessac", lang: "en", name: L("Lessac · donna (inglese US)", "Lessac · female (US English)"), mb: 61, downloaded: LANG === "en" },
+    { id: "ryan", lang: "en", name: L("Ryan · uomo (inglese US)", "Ryan · male (US English)"), mb: 61, downloaded: false },
+  ];
+
+  const h = 3600;
+  let sessions = [
+    { id: "s1", source: "desktop", title: L("Bollette di ottobre", "October bills"), preview: L("Controlla se è arrivata la bolletta della luce", "Check if the electricity bill arrived"), last_active: now() - 120 },
+    { id: "s2", source: "desktop", title: L("Script backup NAS", "NAS backup script"), preview: L("Mi scrivi uno script per il backup", "Write me a backup script"), last_active: now() - 26 * h },
+    { id: "s3", source: "desktop", title: L("Viaggio a Madeira", "Trip to Madeira"), preview: L("Cosa vedere a Funchal in tre giorni", "What to see in Funchal in three days"), last_active: now() - 3 * 24 * h },
+    { id: "s4", source: "telegram", title: L("Clima camera", "Bedroom AC"), preview: L("Accendi il condizionatore a 24", "Turn the AC on at 24"), last_active: now() - 3 * h },
+    { id: "s5", source: "telegram", title: L("Posta da sistemare", "Mail to sort"), preview: L("Riassumimi le mail non lette", "Summarize my unread mail"), last_active: now() - 22 * h },
+    { id: "s6", source: "cli", title: L("Prova strumenti", "Tool test"), preview: L("Elencami gli strumenti che hai", "List the tools you have"), last_active: now() - 5 * 24 * h },
+    { id: "s7", source: "telegram", title: L("Lista della spesa", "Shopping list"), preview: L("Aggiungi latte e uova", "Add milk and eggs"), last_active: now() - 6 * 24 * h },
+  ];
+  const messages = {
+    s1: [
+      { role: "user", content: L("Controlla se è arrivata la bolletta della luce e segnamela nel budget", "Check if the electricity bill arrived and add it to the budget") },
+      { role: "tool", tool_name: "mail_search", content: "" },
+      { role: "assistant", content: L("Trovata: **74,20 €**, scadenza **21/10**. Vuoi che la aggiunga ad Actual Budget nella categoria Bollette?", "Found it: **€74.20**, due **Oct 21**. Want me to add it to Actual Budget under Bills?") },
+    ],
+    s2: [{ role: "user", content: L("Mi scrivi uno script per il backup del vault sul NAS?", "Can you write me a script to back up the vault to the NAS?") }, { role: "assistant", content: L("Ecco una base con `rsync` e un controllo dello spazio libero prima di partire.", "Here's a starting point with `rsync` and a free-space check before it runs.") }],
+    s3: [{ role: "user", content: L("Cosa vedere a Funchal in tre giorni?", "What to see in Funchal in three days?") }, { role: "assistant", content: L("Giorno 1: centro storico e Mercado dos Lavradores. Giorno 2: funivia per Monte e discesa in slitta di vimini. Giorno 3: Cabo Girão e Câmara de Lobos.", "Day 1: old town and Mercado dos Lavradores. Day 2: cable car to Monte and the wicker toboggan ride down. Day 3: Cabo Girão and Câmara de Lobos.") }],
+    s4: [{ role: "user", content: L("Accendi il condizionatore a 24", "Turn the AC on at 24") }, { role: "assistant", content: L("Fatto: condizionatore camera acceso, 24 °C, modalità freddo.", "Done: bedroom AC on, 24 °C, cooling mode.") }],
+    s5: [{ role: "user", content: L("Riassumimi le mail non lette", "Summarize my unread mail") }, { role: "assistant", content: L("Hai 3 mail non lette: una conferma di prenotazione, una newsletter e un avviso del corriere.", "You have 3 unread emails: a booking confirmation, a newsletter and a delivery notice.") }],
+    s6: [{ role: "user", content: L("Elencami gli strumenti che hai", "List the tools you have") }, { role: "assistant", content: L("Ho: browser, file, terminale, memoria, calendario, posta, Home Assistant, ricerca web.", "I have: browser, files, terminal, memory, calendar, mail, Home Assistant, web search.") }],
+    s7: [{ role: "user", content: L("Aggiungi latte e uova", "Add milk and eggs") }, { role: "assistant", content: L("Aggiunti alla lista della spesa.", "Added to the shopping list.") }],
+  };
+
+  const runs = {};
+  let runN = 0;
+
+  // copione della risposta finta, scelto dal testo
+  function script(text) {
+    const t = text.toLowerCase();
+    if (/budget|aggiung|segna|cancella|elimina|invia|manda|bill|add |delete|send/.test(t))
+      return { tools: [["actual_budget", L("add_transaction(importo=-74.20, categoria=\"Bollette\")", "add_transaction(amount=-74.20, category=\"Bills\")")]], approval: { description: L("Aggiungere una transazione in Actual Budget", "Add a transaction to Actual Budget"), command: L("actual_budget.add_transaction(\n  conto=\"Conto corrente\",\n  importo=-74.20,\n  categoria=\"Bollette\",\n  beneficiario=\"Fornitore luce\",\n  data=\"2026-10-05\",\n  scadenza=\"2026-10-21\",\n  nota=\"Luce ottobre, periodo 1/9 - 30/9\",\n  ricorrente=False\n)", "actual_budget.add_transaction(\n  account=\"Checking\",\n  amount=-74.20,\n  category=\"Bills\",\n  payee=\"Electricity provider\",\n  date=\"2026-10-05\",\n  due=\"2026-10-21\",\n  note=\"Electricity October, period 9/1 - 9/30\",\n  recurring=False\n)") },
+        reply: L("Fatto! Ho aggiunto la bolletta della luce: **74,20 €** nella categoria *Bollette*, con scadenza il 21 ottobre. Vuoi anche un promemoria qualche giorno prima?", "Done! I added the electricity bill: **€74.20** under *Bills*, due October 21. Want a reminder a few days before?") };
+    if (/meteo|tempo|piove|weather|rain/.test(t))
+      return { tools: [["web_search", L("meteo Roma domani", "weather Rome tomorrow")]], reply: L("Domani a Roma: sereno al mattino con **14 °C** all'alba, qualche nuvola nel pomeriggio e massima di **22 °C** verso le 15. Vento leggero da ovest, umidità intorno al 60%. Niente pioggia prevista, né domani né dopodomani. In serata si scende a 16 °C: se esci dopo cena, una giacca leggera basta.", "Tomorrow in Rome: clear in the morning at **14 °C** at dawn, a few clouds in the afternoon and a high of **22 °C** around 3 pm. Light westerly wind, humidity around 60%. No rain expected, neither tomorrow nor the day after. It drops to 16 °C in the evening: if you go out after dinner, a light jacket is enough.") };
+    if (/clima|condizionatore|temperatura|\bac\b|air con|temperature/.test(t))
+      // come una risposta vera con più passaggi: testo, azione, testo, azione…
+      return { steps: [
+        { say: L("Certo, do un'occhiata ai dispositivi del clima.", "Sure, let me look at the climate devices.") }, { tool: ["ha_list_entities", "climate"] },
+        { say: L("C'è il condizionatore della camera. Lo accendo a 24 gradi.", "There's the bedroom AC. I'll turn it on at 24 degrees.") }, { tool: ["ha_call_service", "climate.set_temperature"] },
+        { say: L("Controllo che abbia preso il comando.", "Checking that it took the command.") }, { tool: ["ha_get_state", "climate.camera"] }, { tool: ["ha_get_state", "climate.camera"] },
+        { tool: ["ha_list_entities", "climate"] }, { tool: ["ha_call_service", "climate.turn_on"] },
+        { say: L("Fatto: condizionatore della camera acceso, 24 °C, modalità freddo. In camera adesso ci sono 26,5 °C.", "Done: bedroom AC on, 24 °C, cooling mode. It's 26.5 °C in the bedroom right now.") },
+      ] };
+    return { tools: [["memory", L("cerca nel contesto", "search context")]], reply: L("Certo! Questa è una risposta di prova della demo: nell'app vera qui arriva quello che risponde Iris da Hermes, parola per parola mentre lo scrive.", "Sure! This is a demo reply: in the real app this is where Iris's answer from Hermes appears, word by word as it's written.") };
+  }
+
+  async function runScript(runId, sessionId, text) {
+    const sc = script(text);
+    const ev = (event, f) => emit("hermes-event", Object.assign({ event, run_id: runId, timestamp: now() }, f || {}));
+    await sleep(900);
+    if (sc.steps) {
+      let last = "";
+      for (const st of sc.steps) {
+        if (runs[runId].stopped) return ev("run.cancelled", {});
+        if (st.tool) { ev("tool.started", { tool: st.tool[0], preview: st.tool[1] }); await sleep(700); ev("tool.completed", { tool: st.tool[0], duration: 0.7, error: false }); await sleep(250); continue; }
+        last = st.say;
+        for (const word of ("\n\n" + st.say).split(/(\s+)/)) { ev("message.delta", { delta: word }); await sleep(word.trim() ? 35 : 0); }
+      }
+      return finish(ev, sessionId, runId, last);
+    }
+    for (const [tool, preview] of sc.tools) {
+      ev("tool.started", { tool, preview });
+      await sleep(1400);
+      if (sc.approval && !runs[runId].approved) {
+        ev("approval.request", Object.assign({ choices: ["once", "deny"] }, sc.approval));
+        const choice = await new Promise((res) => (runs[runId].resolve = res));
+        if (choice === "deny") {
+          ev("tool.completed", { tool, duration: 0.1, error: true, preview: L("BLOCKED: negato dall'utente", "BLOCKED: denied by the user") });
+          await sleep(500);
+          return finish(ev, sessionId, runId, L("Va bene, non l'ho aggiunta. Se cambi idea dimmelo.", "Okay, I didn't add it. Let me know if you change your mind."));
+        }
+        runs[runId].approved = true;
+        await sleep(700);
+      }
+      ev("tool.completed", { tool, duration: 1.2, error: false });
+      await sleep(500);
+    }
+    if (runs[runId].stopped) return;
+    let out = "";
+    for (const word of sc.reply.split(/(\s+)/)) {
+      if (runs[runId].stopped) return ev("run.cancelled", {});
+      out += word; ev("message.delta", { delta: word }); await sleep(word.trim() ? 45 : 0);
+    }
+    finish(ev, sessionId, runId, out);
+  }
+  function finish(ev, sessionId, runId, out) {
+    messages[sessionId].push({ role: "assistant", content: out });
+    const s = sessions.find((x) => x.id === sessionId); s.last_active = now();
+    ev("run.completed", { output: out, usage: {} });
+  }
+
+  // finto microfono: livello che oscilla come una voce
+  let micTimer = null, recStart = 0;
+  const PHRASES = LANG === "en" ? ["What's the weather tomorrow in Rome?", "Add the October electricity bill to the budget", "Set the AC to twenty-four degrees"] : ["Che tempo fa domani a Roma?", "Segna nel budget la bolletta della luce di ottobre", "Abbassa il condizionatore a ventiquattro gradi"];
+  let phraseN = 0;
+
+
+  /* ---------- finto OpenCode per la sezione Coding ---------- */
+  let ocInstalled = true, ocSeq = 0, codingCalls = 0;
+  const ocId = (p) => p + "_" + (++ocSeq).toString(36) + Math.random().toString(36).slice(2, 6);
+  const ocSessions = {}; // dir -> [session]
+  const ocMsgs = {}; // sessionID -> [{info, parts}]
+  const ocDiff = {};
+  const ocPending = {};
+  const ocEmit = (dir, type, properties) => emit("coding-event", { dir, event: { type, properties } });
+  const DIFF = [
+    { path: "src/auth/login.page.ts", status: "added", additions: 4, deletions: 0, patch: "@@ -0,0 +1,4 @@\n+export class LoginPage {\n+  user = '';\n+  password = '';\n+}" },
+    { path: "src/app.routes.ts", status: "modified", additions: 2, deletions: 1, patch: "@@ -12,4 +12,5 @@\n export const routes = [\n   { path: '', component: Home },\n-  { path: '**', redirectTo: '' },\n+  { path: 'login', component: LoginPage },\n+  { path: '**', redirectTo: 'login' },\n ];" },
+  ];
+  function ocPart(dir, sid, mid, part) {
+    const m = ocMsgs[sid].find((x) => x.info.id === mid);
+    const i = m.parts.findIndex((p) => p.id === part.id);
+    if (i >= 0) m.parts[i] = part; else m.parts.push(part);
+    ocEmit(dir, "message.part.updated", { part });
+  }
+  async function ocRun(dir, sid, text) {
+    const u = { id: ocId("msg"), sessionID: sid, role: "user" };
+    ocMsgs[sid].push({ info: u, parts: [] });
+    ocEmit(dir, "message.updated", { info: u });
+    ocPart(dir, sid, u.id, { id: ocId("prt"), messageID: u.id, sessionID: sid, type: "text", text });
+    ocEmit(dir, "session.status", { sessionID: sid, status: { type: "busy" } });
+    const a = { id: ocId("msg"), sessionID: sid, role: "assistant" };
+    ocMsgs[sid].push({ info: a, parts: [] });
+    ocEmit(dir, "message.updated", { info: a });
+    await sleep(700);
+    ocPart(dir, sid, a.id, { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "read", state: { status: "completed", input: { filePath: "src/users/users.service.ts" } } });
+    await sleep(700);
+    ocPart(dir, sid, a.id, { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "write", state: { status: "completed", input: { filePath: "src/auth/login.page.ts" } } });
+    ocDiff[sid] = [DIFF[0]];
+    ocEmit(dir, "session.diff", { sessionID: sid, diff: ocDiff[sid] });
+    await sleep(700);
+    const t = { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "text", text: "" };
+    for (const w of L("Ho creato la pagina e aggiunto la rotta. Per firmare i token serve una libreria.", "I created the page and added the route. Signing tokens needs a library.").split(" ")) {
+      t.text += (t.text ? " " : "") + w; ocPart(dir, sid, a.id, Object.assign({}, t)); await sleep(60);
+    }
+    const tool = { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "bash", state: { status: "running", input: { command: "npm install jsonwebtoken" } } };
+    ocPart(dir, sid, a.id, tool);
+    const req = { id: ocId("per"), sessionID: sid, permission: "bash", patterns: ["npm install jsonwebtoken"], metadata: {}, always: [] };
+    ocPending[req.id] = { dir, sid, aid: a.id, tool };
+    ocEmit(dir, "permission.asked", req);
+  }
+  async function ocAfterReply(id, reply) {
+    const p = ocPending[id]; if (!p) return; delete ocPending[id];
+    const { dir, sid, aid, tool } = p;
+    ocEmit(dir, "permission.replied", { sessionID: sid, requestID: id, reply });
+    await sleep(500);
+    ocPart(dir, sid, aid, Object.assign({}, tool, { state: { status: reply === "reject" ? "error" : "completed", input: tool.state.input } }));
+    if (reply !== "reject") { ocDiff[sid] = DIFF; ocEmit(dir, "session.diff", { sessionID: sid, diff: DIFF }); }
+    ocPart(dir, sid, aid, { id: ocId("prt"), messageID: aid, sessionID: sid, type: "text", text: reply === "reject" ? L("Ok, non installo niente. Ti lascio la pagina pronta.", "Ok, nothing installed. The page is ready.") : L("Fatto: libreria installata e login collegato.", "Done: library installed and login wired up.") });
+    ocEmit(dir, "session.idle", { sessionID: sid });
+  }
+
+  Iris.mock = {
+    getSettings: async () => JSON.parse(JSON.stringify(settings)),
+    saveSettings: async (s, secrets) => {
+      settings = Object.assign(settings, s);
+      try { if (s.language) localStorage.setItem("irisLang", s.language); } catch (e) {}
+      if (secrets && secrets.hermesKey) settings.hasHermesKey = true;
+      if (secrets && secrets.sttKey) settings.stt.hasServerKey = true;
+      if (secrets && secrets.ttsKey) settings.tts.hasServerKey = true;
+      return true;
+    },
+    testHermes: async () => { await sleep(700); return { ok: true, version: "demo", features: { run_approval: true, sessions: true, runs: true }, toolsets: 18 }; },
+    ping: async () => true,
+    listSessions: async ({ source }) => {
+      await sleep(150);
+      return sessions.filter((s) => !source || s.source === source).sort((a, b) => b.last_active - a.last_active).map((s) => Object.assign({}, s));
+    },
+    createSession: async () => { const id = "s" + (sessions.length + 1) + "_" + Date.now(); sessions.push({ id, source: "desktop", title: "", preview: "", last_active: now() }); messages[id] = []; return { id }; },
+    getMessages: async (id) => { await sleep(120); return (messages[id] || []).map((m) => Object.assign({}, m)); },
+    sendMessage: async (sessionId, text) => {
+      const runId = "run_demo" + ++runN;
+      runs[runId] = { stopped: false };
+      messages[sessionId].push({ role: "user", content: text });
+      const s = sessions.find((x) => x.id === sessionId); if (!s.title) s.title = text.slice(0, 40); s.preview = text; s.last_active = now();
+      runScript(runId, sessionId, text);
+      return runId;
+    },
+    approve: async (runId, choice) => { const r = runs[runId]; if (r && r.resolve) { r.resolve(choice); r.resolve = null; } },
+    stop: async (runId) => { if (runs[runId]) runs[runId].stopped = true; },
+    onEvent: (cb) => listeners["hermes-event"].push(cb),
+    startRecording: async () => {
+      recStart = performance.now();
+      micTimer = setInterval(() => { const t = (performance.now() - recStart) / 1000; emit("mic-level", Math.max(0, Math.min(1, (Math.sin(t * 11) * 0.5 + 0.5) * (Math.sin(t * 3.1) * 0.5 + 0.5) * 1.3 + Math.random() * 0.1))); }, 50);
+    },
+    stopRecording: async () => { clearInterval(micTimer); emit("mic-level", 0); await sleep(900); return { text: PHRASES[phraseN++ % PHRASES.length], ms: 640 }; },
+    cancelRecording: async () => { clearInterval(micTimer); emit("mic-level", 0); },
+    onMicLevel: (cb) => listeners["mic-level"].push(cb),
+    onPtt: (cb) => listeners.ptt.push(cb),
+    voiceKeys: async () => {},
+    onVoiceKey: () => {},
+    onOpen: (cb) => listeners["open-island"].push(cb),
+    modelStatus: async () => ({ downloaded: modelDownloaded, sizeMb: 574, loaded: false, gpu: "Vulkan (demo)" }),
+    downloadModel: async () => { for (let p = 0; p <= 100; p += 4) { emit("model-progress", p / 100); await sleep(60); } modelDownloaded = true; },
+    onModelProgress: (cb) => listeners["model-progress"].push(cb),
+    synthesize: async () => null,
+    localStatus: async () => ({ installed: localInstalled, running: false, installing: false, old_qwen_mb: oldQwenMb }),
+    localInstall: async (voice) => {
+      for (let p = 0; p <= 100; p += 5) { emit("tts-install", { frac: p / 100, msg: L(`Scarico la voce… ${Math.round(p * 0.6)} MB`, `Downloading the voice… ${Math.round(p * 0.6)} MB`) }); await sleep(40); }
+      emit("tts-install", { frac: 1, msg: L("Voce locale pronta", "Local voice ready") });
+      localInstalled = true; localVoices.forEach((v) => { if (v.id === voice) v.downloaded = true; });
+    },
+    onLocalInstall: (cb) => listeners["tts-install"].push(cb),
+    localVoices: async () => localVoices.map((v) => ({ ...v })),
+    localWarm: async () => {},
+    listAnimations: async () => ({ dir: "%APPDATA%\\Iris Notch\\animazioni", files: [{ id: "esempio-saluto", text: JSON.stringify({"nome": "Saluto con il cuore", "durata": 5000, "colore_occhi": "#f9a8d4", "occhi": [{"t": 0}, {"t": 0.2, "sorriso": 0.6, "dy": -8}, {"t": 0.75, "sorriso": 0.6, "dy": -8}, {"t": 1, "sorriso": 0, "dy": 0}], "destro": [{"t": 0.4, "palpebra": 0}, {"t": 0.48, "palpebra": 1}, {"t": 0.58, "palpebra": 0}], "oggetti": [{"forma": "cuore", "colore": "#fb7185", "dimensione": 6, "chiavi": [{"t": 0, "x": 80, "y": 110, "scala": 0}, {"t": 0.3, "x": 80, "y": 50, "scala": 1}, {"t": 0.8, "x": 84, "y": 20, "scala": 1, "opacita": 1}, {"t": 1, "x": 86, "y": -10, "scala": 0.6, "opacita": 0}]}, {"forma": "testo", "testo": "ciao!", "colore": "#fde68a", "dimensione": 5, "chiavi": [{"t": 0.35, "x": 18, "y": 40, "opacita": 0}, {"t": 0.45, "x": 18, "y": 35, "opacita": 1}, {"t": 0.85, "x": 18, "y": 35, "opacita": 1}, {"t": 1, "x": 18, "y": 30, "opacita": 0}]}, {"forma": "stella", "colore": "#ffffff", "dimensione": 3, "dietro": true, "chiavi": [{"t": 0, "x": 30, "y": 20, "scala": 0, "rotazione": 0}, {"t": 0.5, "x": 30, "y": 20, "scala": 1, "rotazione": 90}, {"t": 1, "x": 30, "y": 20, "scala": 0, "rotazione": 180}]}]}) }] }),
+    openAnimations: async () => {},
+    localRemoveOld: async () => { await sleep(400); oldQwenMb = 0; },
+    pinSession: async (id, pinned) => { await sleep(120); const s = sessions.find((x) => x.id === id); if (s) s.pinned = pinned; return s; },
+    deleteSession: async (id) => { await sleep(150); sessions = sessions.filter((x) => x.id !== id); delete messages[id]; },
+    saveSessionsLocal: async () => {},
+    renameSession: async (id, title) => { await sleep(150); const s = sessions.find((x) => x.id === id); if (s) s.title = title; return s; },
+    // finestra: nel browser l'isola si muove dentro la pagina, che fa da schermo
+    screenInfo: async () => ({ name: "", px: 0, py: 0, scale: 1, w: innerWidth, h: innerHeight, wx: 0, wy: 0, ww: innerWidth, wh: innerHeight }),
+    setWindowRect: async () => {},
+    pointerInfo: null,
+    log: async (level, msg) => console.log(`[${level}]`, msg),
+    logTail: async () => ({ iris: L("2026-10-03 18:20:11 UTC [errore] tts_synthesize: esempio di errore nella demo", "2026-10-03 18:20:11 UTC [error] tts_synthesize: example error in the demo"), voce: "", dir: "" }),
+    openLogs: async () => {},
+    checkUpdate: async () => ({ available: false }),
+    openLink: async (url) => window.open(url, "_blank"),
+    appInfo: async () => ({ version: "0.3.0", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
+    localHealth: async () => ({ running: true, ultima_frase: { calcolo_s: 0.31, audio_s: 3.1 } }),
+    saveIsland: async () => {},
+    // sezione Coding (finto OpenCode)
+    codingStatus: async () => ({ installed: ocInstalled, version: ocInstalled ? "1.19.6" : null, wanted: "1.19.6" }),
+    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } emit("opencode-install", { frac: null, msg: L("Estraggo OpenCode…", "Extracting OpenCode…") }); await sleep(300); ocInstalled = true; emit("opencode-install", { done: true, error: null }); },
+    codingStart: async () => { codingCalls++; await sleep(300); },
+    codingStop: async () => {},
+    codingCheckFolder: async (path) => { codingCalls++; await sleep(120); return { ok: true, network: /^(\\\\|\/\/)/.test(path), git: true, error: null }; },
+    codingFollow: async () => {},
+    codingSessions: async (dir) => { codingCalls++; return (ocSessions[dir] || []).slice(); },
+    codingCreate: async (dir, title) => { const s = { id: ocId("ses"), title, directory: dir, time: { updated: Date.now() } }; (ocSessions[dir] = ocSessions[dir] || []).unshift(s); ocMsgs[s.id] = []; return s; },
+    codingMessages: async (dir, id) => JSON.parse(JSON.stringify(ocMsgs[id] || [])),
+    codingSend: async (dir, id, text) => { ocRun(dir, id, text); },
+    codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
+    codingDiff: async (dir, id) => ocDiff[id] || [],
+    codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
+    codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingProjectsDir: async () => settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris",
+    codingNewProject: async (v) => { v = v.trim(); const full = /^([a-z]:[\\/]|\\\\|\/)/i.test(v); if (!full && /[\\/:*?"<>|]/.test(v)) throw L("Scrivi un nome oppure il percorso completo", "Type a name or a full path"); const path = full ? v : (settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris") + "\\" + v; const name = path.split(/[\\/]/).filter(Boolean).pop(); if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); return { name, path }; },
+    codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
+    codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
+    onCodingEvent: (cb) => listeners["coding-event"].push(cb),
+    onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
+    // nella demo la "finestra" è una pagina a parte (window.open spesso è bloccato): si torna indietro col pulsante in alto
+    openCodingWindow: async (project) => { location.assign("coding.html" + (project ? "?project=" + encodeURIComponent(project) : "")); },
+    configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),
+    configPreview: async (text) => { const f = JSON.parse(text); if (f.version !== 1 || f.app !== "iris-notch") throw new Error(L("File non valido", "Invalid file")); return { hermesUrl: f.settings.hermesUrl, llamaUrl: f.settings.coding && f.settings.coding.llamaUrl, keys: Object.keys(f.secrets || {}).length, projects: f.projects || [] }; },
+    configImport: async () => {},
+    _codingCalls: () => codingCalls,
+    // solo demo: simula la scorciatoia "premi e parla"
+    _ptt: (down) => emit("ptt", down ? "pressed" : "released"),
+    _setReachable: null,
+  };
+})();
+
+</script>
+<script>
+/* Collegamento tra interfaccia e programma.
+   Dentro Tauri le chiamate vanno al lato Rust (che parla con Hermes, registra il microfono, trascrive).
+   Fuori da Tauri (demo nel browser) si usa Iris.mock, un finto Hermes in memoria. */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const T = window.__TAURI__;
+
+  if (!T) { Iris.backend = Iris.mock; Iris.isTauri = false; return; }
+
+  Iris.isTauri = true;
+  // ogni comando che fallisce finisce nel log (logs/iris.log nella cartella dell'app)
+  const raw = T.core.invoke;
+  const invoke = (cmd, args) => raw(cmd, args).catch((e) => {
+    if (cmd !== "log_ui" && cmd !== "hermes_ping") raw("log_ui", { level: "errore", msg: `${cmd}: ${e}` }).catch(() => {});
+    throw e;
+  });
+  const listen = T.event.listen;
+  const on = (name) => (cb) => listen(name, (e) => cb(e.payload));
+
+  Iris.backend = {
+    // impostazioni: le chiavi non tornano mai all'interfaccia, solo "presente sì/no"
+    getSettings: () => invoke("get_settings"),
+    saveSettings: (settings, secrets) => invoke("save_settings", { settings, secrets: secrets || {} }),
+    testHermes: () => invoke("hermes_test"),
+    ping: () => invoke("hermes_ping"),
+    // sessioni
+    listSessions: (opts) => invoke("list_sessions", { source: opts.source || null, limit: opts.limit || 50 }),
+    createSession: () => invoke("create_session"),
+    getMessages: (id) => invoke("get_messages", { sessionId: id }),
+    // run
+    sendMessage: (sessionId, text) => invoke("send_message", { sessionId, text }),
+    approve: (runId, choice) => invoke("approve", { runId, choice }),
+    stop: (runId) => invoke("stop_run", { runId }),
+    onEvent: on("hermes-event"),
+    // voce -> testo
+    startRecording: () => invoke("start_recording"),
+    stopRecording: () => invoke("stop_recording"),
+    cancelRecording: () => invoke("cancel_recording"),
+    onMicLevel: on("mic-level"),
+    onPtt: on("ptt"),
+    voiceKeys: (on) => invoke("voice_keys", { on }).catch(() => {}),
+    onVoiceKey: on("voice-key"),
+    onOpen: on("open-island"),
+    modelStatus: () => invoke("model_status"),
+    downloadModel: () => invoke("download_model"),
+    onModelProgress: on("model-progress"),
+    // testo -> voce (motore server; la voce di Windows la usa direttamente l'interfaccia)
+    synthesize: (text) => invoke("tts_synthesize", { text }),
+    // voce locale (Piper sul PC)
+    localStatus: () => invoke("tts_local_status"),
+    localInstall: (voice) => invoke("tts_local_install", { voice }),
+    onLocalInstall: on("tts-install"),
+    localVoices: () => invoke("tts_local_voices"),
+    localWarm: () => invoke("tts_local_warm"),
+    localRemoveOld: () => invoke("tts_local_remove_old"),
+    renameSession: (sessionId, title) => invoke("rename_session", { sessionId, title }),
+    pinSession: (sessionId, pinned) => invoke("pin_session", { sessionId, pinned }),
+    deleteSession: (sessionId) => invoke("delete_session", { sessionId }),
+    saveSessionsLocal: (island, pinned) => invoke("save_sessions_local", { island, pinned }),
+    // finestra: la posizione la calcola l'interfaccia, il programma sposta la finestra
+    screenInfo: (name) => invoke("screen_info", { name: name || null }),
+    setWindowRect: (x, y, width, height) => invoke("set_window_rect", { x, y, width, height }),
+    pointerInfo: () => invoke("pointer_info"),
+    listAnimations: () => invoke("list_animations"),
+    openAnimations: () => invoke("open_animations"),
+    dragBegin: (offX, offY, width, height) => invoke("drag_begin", { offX, offY, width, height }),
+    dragEnd: () => invoke("drag_end"),
+    onDrag: on("island-drag"),
+    onDragEnd: on("island-drag-end"),
+    setClickThrough: (ignore) => invoke("set_click_through", { ignore }),
+    checkUpdate: () => invoke("check_update"),
+    log: (level, msg) => invoke("log_ui", { level, msg: String(msg).slice(0, 2000) }).catch(() => {}),
+    logTail: () => invoke("log_tail"),
+    openLogs: () => invoke("open_logs"),
+    openLink: (url) => invoke("open_link", { url }),
+    appInfo: () => invoke("app_info"),
+    localHealth: () => invoke("tts_local_health"),
+    saveIsland: (island) => invoke("save_island", { island }),
+    // sezione Coding (OpenCode)
+    codingStatus: () => invoke("opencode_status"),
+    codingInstall: () => invoke("opencode_install"),
+    onOpencodeInstall: on("opencode-install"),
+    codingStart: () => invoke("coding_start"),
+    codingStop: () => invoke("coding_stop"),
+    codingCheckFolder: (path) => invoke("coding_check_folder", { path }),
+    codingFollow: (dir) => invoke("coding_follow", { dir }),
+    codingSessions: (dir) => invoke("coding_sessions", { dir }),
+    codingCreate: (dir, title) => invoke("coding_create", { dir, title }),
+    codingMessages: (dir, sessionId) => invoke("coding_messages", { dir, sessionId }),
+    codingSend: (dir, sessionId, text) => invoke("coding_send", { dir, sessionId, text }),
+    codingAbort: (dir, sessionId) => invoke("coding_abort", { dir, sessionId }),
+    codingDiff: (dir, sessionId) => invoke("coding_diff", { dir, sessionId }),
+    codingReply: (dir, requestId, reply) => invoke("coding_reply", { dir, requestId, reply }),
+    codingTestLlama: (url) => invoke("coding_test_llama", { url }),
+    codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
+    codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
+    codingNewProject: (input) => invoke("coding_new_project", { input }),
+    codingProjectsDir: () => invoke("coding_projects_dir"),
+    onCodingOpenProject: on("coding-open-project"),
+    onCodingEvent: on("coding-event"),
+    openCodingWindow: (project) => invoke("open_coding_window", { project: project || null }),
+    configExport: (includeKeys, includeProjects) => invoke("config_export", { includeKeys, includeProjects }),
+    configPreview: (text) => invoke("config_preview", { text }),
+    configImport: (text, projects) => invoke("config_import", { text, projects }),
+  };
+})();
+
+</script>
+<script>
+/* Sezione Coding: progetti (cartelle), sessioni e chat con OpenCode, permessi e diff.
+   La stessa interfaccia vive in due posti: compatta dentro l'isola e completa nella finestra "coding".
+   Tutto il testo che arriva dal modello entra come textContent, mai come HTML. */
+(function () {
+  const Iris = (window.Iris = window.Iris || {});
+  const T = (s, v) => (Iris.i18n ? Iris.i18n.T(s, v) : s);
+  const B = () => Iris.backend;
+
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const icon = (name) => { const i = el("i"); i.dataset.i = name; return i; };
+  const paint = () => Iris.paintIcons && Iris.paintIcons(root);
+  const sessionOf = (ev) => { const p = ev.properties || {}; return p.sessionID || (p.info && p.info.sessionID) || (p.part && p.part.sessionID) || null; };
+
+  let root = null, layout = "compact", settings = null, attentionCb = () => {};
+  const st = {
+    project: null, // {name, path}
+    folder: null, // esito del controllo cartella
+    sessions: [],
+    session: null, // id
+    allowAll: false, // "Consenti tutto": solo per la sessione aperta, mai salvato
+    busy: false,
+    msgs: new Map(), // messageID -> {role, parts: Map(partID -> part)}
+    order: [],
+    permission: null, // richiesta in attesa per la sessione aperta
+    diff: [],
+    error: null,
+    installing: null,
+    ready: false,
+  };
+  const ui = {};
+
+  /* ---------- avvio ---------- */
+
+  let opts0 = {};
+  async function mount(r, opts) {
+    opts0 = opts || {};
+    root = r; layout = (opts && opts.layout) || "compact";
+    root.classList.add("cod", "cod-" + layout);
+    build();
+    B().onCodingEvent(onEvent);
+    B().onOpencodeInstall((p) => {
+      if (!p.done) { st.installing = p; renderBanner(); return; }
+      st.installing = null; // fine scaricamento, anche se l'ha avviato un'altra vista (Impostazioni)
+      if (p.error) { st.error = { kind: "install", msg: String(p.error) }; renderBanner(); } else reload();
+    });
+    if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
+    await reload();
+  }
+
+  async function reload() {
+    settings = await B().getSettings();
+    const c = settings.coding || {};
+    renderProjects();
+    if (!c.enabled) return;
+    const status = await B().codingStatus();
+    if (!status.installed) { st.error = { kind: "install", msg: T("Per usare il Coding serve OpenCode (circa 80 MB).") }; renderBanner(); return; }
+    try { await B().codingStart(); st.ready = true; st.error = null; }
+    catch (e) { st.error = { kind: "retry", msg: T("OpenCode non è partito: {e}", { e }) }; }
+    renderBanner();
+    const wanted = opts0.project && (c.projects || []).find((x) => x.path === opts0.project);
+    const first = st.project || wanted || (c.projects || [])[0];
+    if (st.ready && first) await openProject(first);
+  }
+
+  async function install() {
+    st.installing = { msg: T("Scarico OpenCode…"), frac: 0 }; renderBanner();
+    await B().codingInstall().catch(() => {}); // barra, errore e ripartenza li gestisce l'evento "done"
+  }
+
+  /* ---------- progetti e sessioni ---------- */
+
+  async function openProject(p) {
+    st.project = p; st.session = null; st.sessions = []; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
+    st.folder = await B().codingCheckFolder(p.path);
+    renderBanner();
+    if (!st.folder.ok || !st.ready) return;
+    try {
+      await B().codingFollow(p.path);
+      st.sessions = await B().codingSessions(p.path);
+      renderSessions();
+      if (st.sessions[0]) await openSession(st.sessions[0].id);
+    } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
+  }
+
+  // nome → cartella nuova nella cartella dei progetti; percorso completo → quella cartella (creata se manca)
+  const isFull = (v) => /^([a-z]:[\\/]|\\\\|\/)/i.test(v);
+  let base = "";
+  function hint() {
+    const v = ui.addPath.value.trim(), sep = base.includes("/") && !base.includes("\\") ? "/" : "\\";
+    ui.addHint.textContent = !v ? T("Nuove cartelle in: {d}", { d: base }) : isFull(v) ? T("Usa la cartella: {d}", { d: v }) : T("Crea la cartella: {d}", { d: base.replace(/[\\/]+$/, "") + sep + v });
+  }
+  async function addProject() {
+    const v = (ui.addPath.value || "").trim();
+    if (!v) return;
+    try {
+      const p = await B().codingNewProject(v);
+      settings = await B().getSettings();
+      ui.addPath.value = ""; ui.addRow.hidden = true;
+      await openProject(p);
+    } catch (e) { ui.addHint.textContent = String(e); ui.addHint.classList.add("err"); }
+  }
+  async function removeProject(p) {
+    await B().codingRemoveProject(p.path);
+    settings = await B().getSettings();
+    if (st.project && st.project.path === p.path) { st.project = null; st.session = null; st.sessions = []; st.folder = null; clearChat(); renderBanner(); }
+    renderProjects();
+  }
+
+  async function openSession(id) {
+    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode();
+    const list = await B().codingMessages(st.project.path, id);
+    (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
+    renderChat();
+    await refreshDiff();
+  }
+
+  async function newSession() {
+    if (!st.project) return;
+    const s = await B().codingCreate(st.project.path, T("Nuova sessione"));
+    st.sessions.unshift(s); await openSession(s.id);
+  }
+
+  /* ---------- eventi ---------- */
+
+  function onEvent({ dir, event: ev }) {
+    const sid = sessionOf(ev);
+    if (ev.type === "iris.disconnected") { st.error = { kind: "retry", msg: T("Connessione con OpenCode persa") }; renderBanner(); return; }
+    if (!st.project || dir !== st.project.path) {
+      if (ev.type === "permission.asked") attentionCb(true); // un altro progetto aspetta te
+      return;
+    }
+    if (sid !== st.session) return;
+    const p = ev.properties || {};
+    switch (ev.type) {
+      case "message.updated": addMsg(p.info); renderChat(); break;
+      case "message.part.updated": setPart(p.part); renderChat(); break;
+      case "message.part.delta": appendDelta(p); renderChat(); break;
+      case "permission.asked":
+        if (st.allowAll) { B().codingReply(dir, p.id, "once").catch(showErr); break; }
+        st.permission = p; renderPermission(); attentionCb(true); break;
+      case "permission.replied":
+        if (st.permission && st.permission.id === (p.requestID || p.permissionID || p.id)) { st.permission = null; renderPermission(); attentionCb(false); }
+        break;
+      case "session.status": setBusy(!!(p.status && p.status.type === "busy")); break;
+      case "session.idle": setBusy(false); refreshDiff(); break;
+      case "session.diff": st.diff = p.diff || st.diff; renderDiff(); break;
+      case "session.error": showErr((p.error && (p.error.data && p.error.data.message || p.error.name)) || T("Errore")); setBusy(false); break;
+    }
+  }
+
+  function addMsg(info) {
+    if (!info || !info.id) return;
+    if (!st.msgs.has(info.id)) { st.msgs.set(info.id, { role: info.role, parts: new Map() }); st.order.push(info.id); }
+    else st.msgs.get(info.id).role = info.role || st.msgs.get(info.id).role;
+  }
+  function setPart(part) {
+    if (!part || !part.messageID) return;
+    if (!st.msgs.has(part.messageID)) addMsg({ id: part.messageID, role: "assistant" });
+    st.msgs.get(part.messageID).parts.set(part.id, part);
+  }
+  function appendDelta(p) {
+    const m = st.msgs.get(p.messageID); if (!m) return;
+    const part = m.parts.get(p.partID) || { id: p.partID, messageID: p.messageID, type: "text", text: "" };
+    if ((p.field || "text") === "text") part.text = (part.text || "") + (p.delta || "");
+    m.parts.set(p.partID, part);
+  }
+  function clearChat() { st.msgs.clear(); st.order = []; st.permission = null; st.diff = []; renderChat(); renderPermission(); renderDiff(); }
+
+  async function refreshDiff() {
+    if (!st.project || !st.session) return;
+    try { st.diff = (await B().codingDiff(st.project.path, st.session)) || []; } catch (e) { st.diff = []; }
+    renderDiff();
+  }
+
+  function setBusy(b) { st.busy = b; ui.send.hidden = b; ui.stop.hidden = !b; Iris.coding.busy = b; }
+  function showErr(e) { st.error = { kind: "info", msg: String(e) }; renderBanner(); }
+
+  /* ---------- azioni ---------- */
+
+  async function send() {
+    const text = ui.input.value.trim();
+    if (!text || !st.project) return;
+    if (!st.session) await newSession();
+    ui.input.value = "";
+    setBusy(true);
+    try { await B().codingSend(st.project.path, st.session, text); }
+    catch (e) { setBusy(false); showErr(e); }
+  }
+
+  async function answer(reply) {
+    const p = st.permission; if (!p) return;
+    st.permission = null; renderPermission(); attentionCb(false);
+    await B().codingReply(st.project.path, p.id, reply).catch(showErr);
+  }
+
+  let recording = false;
+  async function mic(down) {
+    if (down && !recording) { recording = true; ui.mic.classList.add("on"); B().startRecording().catch((e) => { recording = false; ui.mic.classList.remove("on"); showErr(e); }); }
+    if (!down && recording) {
+      recording = false; ui.mic.classList.remove("on");
+      try { const r = await B().stopRecording(); if (r && r.text) ui.input.value = (ui.input.value ? ui.input.value + " " : "") + r.text.trim(); ui.input.focus(); }
+      catch (e) { showErr(e); }
+    }
+  }
+
+  /* ---------- disegno ---------- */
+
+  function build() {
+    root.textContent = "";
+    const side = el("div", "cod-side");
+    side.append(el("div", "cod-lbl", T("Progetti")));
+    ui.projects = el("div", "cod-list"); side.append(ui.projects);
+    const add = el("button", "cod-add", "+ " + T("Nuovo progetto"));
+    ui.addRow = el("div", "cod-addrow"); ui.addRow.hidden = true;
+    ui.addPath = el("input"); ui.addPath.placeholder = T("Nome, oppure percorso di una cartella");
+    const ok = el("button", "btn sm ok", T("Crea"));
+    ui.addHint = el("div", "cod-hint");
+    const line = el("div", "cod-addline"); line.append(ui.addPath, ok);
+    ui.addRow.append(line, ui.addHint);
+    add.onclick = async () => {
+      ui.addRow.hidden = !ui.addRow.hidden; if (ui.addRow.hidden) return;
+      base = await B().codingProjectsDir().catch(() => ""); ui.addHint.classList.remove("err"); hint(); ui.addPath.focus();
+    };
+    ok.onclick = addProject; ui.addPath.oninput = () => { ui.addHint.classList.remove("err"); hint(); };
+    ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); if (e.key === "Escape") ui.addRow.hidden = true; };
+    side.append(add, ui.addRow);
+
+    const main = el("div", "cod-main");
+    ui.banner = el("div", "cod-banner"); ui.banner.hidden = true;
+    ui.chat = el("div", "chat cod-chat");
+    ui.perm = el("div", "card approval cod-perm");
+    ui.diff = el("div", "cod-diff");
+    const comp = el("div", "composer cod-comp");
+    // permessi della sessione: icona (scudo = chiedi prima, fulmine = consenti tutto), spiegazione al passaggio del mouse
+    ui.mode = el("button", "ic cod-mode");
+    ui.mode.onclick = () => { st.allowAll = !st.allowAll; renderMode(); if (st.allowAll && st.permission) answer("once"); };
+    ui.input = el("textarea"); ui.input.rows = 1; ui.input.placeholder = T("Scrivi cosa deve fare nel progetto…");
+    ui.input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+    ui.mic = el("button", "ic mic"); ui.mic.title = T("Premi e parla"); ui.mic.append(icon("mic"));
+    ui.mic.onpointerdown = () => mic(true); ui.mic.onpointerup = () => mic(false); ui.mic.onpointerleave = () => mic(false);
+    ui.send = el("button", "ic send"); ui.send.title = T("Invia"); ui.send.append(icon("send")); ui.send.onclick = send;
+    ui.stop = el("button", "ic send"); ui.stop.title = T("Ferma"); ui.stop.append(icon("stop")); ui.stop.hidden = true;
+    ui.stop.onclick = () => B().codingAbort(st.project.path, st.session).catch(showErr);
+    comp.append(ui.mode, ui.input, ui.mic, ui.send, ui.stop);
+
+    if (layout === "window") {
+      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
+      const right = el("div", "cod-right");
+      const tabs = el("div", "modes cod-tabs");
+      const tFiles = el("button", "on", T("File")), tPrev = el("button", null, T("Anteprima"));
+      tabs.append(tFiles, tPrev);
+      ui.preview = el("div", "cod-preview"); ui.preview.hidden = true;
+      const bar = el("div", "cod-prevbar");
+      ui.prevUrl = el("input"); ui.prevUrl.placeholder = "http://localhost:5173";
+      const go = el("button", "btn sm", T("Apri")); const rl = el("button", "ic"); rl.title = T("Ricarica"); rl.append(icon("redo"));
+      ui.frame = el("iframe"); ui.frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin allow-popups"); ui.frame.title = T("Anteprima");
+      const load = () => { const u = ui.prevUrl.value.trim(); if (/^https?:\/\//i.test(u)) ui.frame.src = u; else showErr(T("L'anteprima apre solo indirizzi http:// o https://")); };
+      go.onclick = load; ui.prevUrl.onkeydown = (e) => { if (e.key === "Enter") load(); }; rl.onclick = () => { if (ui.frame.src) ui.frame.src = ui.frame.src; };
+      bar.append(ui.prevUrl, go, rl); ui.preview.append(bar, ui.frame);
+      const show = (prev) => { tFiles.classList.toggle("on", !prev); tPrev.classList.toggle("on", prev); ui.diff.hidden = prev; ui.preview.hidden = !prev; };
+      tFiles.onclick = () => show(false); tPrev.onclick = () => show(true);
+      right.append(tabs, ui.diff, ui.preview);
+      main.append(col, right);
+    } else {
+      main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
+    }
+    root.append(side, main);
+    renderMode();
+    paint();
+  }
+
+  function item(label, sub, active, onclick) {
+    const b = el("button", "cod-item" + (active ? " on" : ""), label);
+    if (sub) b.append(el("small", null, sub));
+    b.onclick = onclick; return b;
+  }
+
+  // albero: ogni progetto con sotto le sue sessioni (solo quello aperto è espanso)
+  function renderProjects() {
+    if (!ui.projects) return;
+    ui.projects.textContent = "";
+    const list = (settings && settings.coding && settings.coding.projects) || [];
+    if (!list.length) ui.projects.append(el("div", "cod-empty", T("Ancora nessun progetto.")));
+    list.forEach((p) => {
+      const open = !!(st.project && st.project.path === p.path);
+      const row = el("div", "cod-proj" + (open ? " open" : ""));
+      const b = el("button", "cod-item" + (open && !st.session ? " on" : ""));
+      b.title = p.path;
+      const txt = el("span", "cod-pt"); txt.append(el("b", null, p.name), el("small", null, p.path));
+      b.append(icon("right"), txt);
+      b.onclick = () => (open ? null : openProject(p));
+      const del = el("button", "cod-x"); del.title = T("Togli dall'elenco (la cartella resta sul disco)"); del.append(icon("x"));
+      del.onclick = (e) => { e.stopPropagation(); removeProject(p); };
+      row.append(b, del); ui.projects.append(row);
+      if (!open) return;
+      const sub = el("div", "cod-sess");
+      st.sessions.forEach((s) => sub.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
+      if (!st.sessions.length && st.folder && st.folder.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
+      const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; ns.disabled = !(st.folder && st.folder.ok && st.ready);
+      sub.append(ns); ui.projects.append(sub);
+    });
+    paint();
+  }
+  const renderSessions = renderProjects;
+
+  function renderMode() {
+    const all = st.allowAll;
+    ui.mode.classList.toggle("all", all); ui.mode.textContent = ""; ui.mode.append(icon(all ? "bolt" : "shield"));
+    ui.mode.title = all
+      ? T("Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.")
+      : T("Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).");
+    paint();
+  }
+
+  function renderBanner() {
+    const b = ui.banner; b.textContent = ""; b.className = "cod-banner";
+    let msg = null, btn = null;
+    if (st.installing) {
+      msg = st.installing.msg || T("Scarico OpenCode…");
+      const bar = el("div", "bar-p"); const fill = el("div"); fill.style.width = Math.round((st.installing.frac || 0) * 100) + "%"; bar.append(fill);
+      b.append(el("span", null, msg), bar); b.hidden = false; return;
+    }
+    if (st.error) {
+      msg = st.error.msg; b.classList.add("warn");
+      if (st.error.kind === "install") { btn = el("button", "btn sm ok", T("Installa")); btn.onclick = install; }
+      if (st.error.kind === "retry") { btn = el("button", "btn sm", T("Riprova")); btn.onclick = () => { st.error = null; reload(); }; }
+      if (st.error.kind === "info") { btn = el("button", "btn sm", T("Chiudi")); btn.onclick = () => { st.error = null; renderBanner(); }; }
+    } else if (st.folder && !st.folder.ok) {
+      msg = st.folder.error; b.classList.add("warn");
+      btn = el("button", "btn sm", T("Riprova")); btn.onclick = () => openProject(st.project);
+    } else if (st.folder && st.folder.network) {
+      msg = T("Cartella di rete: funziona, ma è più lenta (npm install, letture di molti file).");
+    }
+    b.hidden = !msg;
+    if (msg) { b.append(el("span", null, msg)); if (btn) b.append(btn); }
+  }
+
+  function renderChat() {
+    const c = ui.chat; const atEnd = c.scrollHeight - c.scrollTop - c.clientHeight < 40;
+    c.textContent = "";
+    if (!st.project) { c.append(el("div", "cod-empty", T("Aggiungi la cartella di un progetto per iniziare."))); return; }
+    st.order.forEach((id) => {
+      const m = st.msgs.get(id);
+      m.parts.forEach((p) => {
+        if (ui.prevUrl && !ui.prevUrl.value && p.text) { const u = /https?:\/\/(localhost|127\.0\.0\.1):\d+[^\s)'"]*/.exec(p.text); if (u) ui.prevUrl.value = u[0]; }
+        if (p.type === "text" && p.text && !p.synthetic) c.append(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), p.text));
+        if (p.type === "tool") {
+          const s = p.state || {};
+          const what = s.title || (s.input && (s.input.command || s.input.filePath || s.input.path)) || "";
+          const line = el("div", "act" + (s.status === "error" ? " err" : s.status === "completed" ? " done" : ""), `${p.tool}${what ? " · " + what : ""}`);
+          line.prepend(icon("tool")); c.append(line);
+        }
+      });
+    });
+    paint();
+    if (atEnd) c.scrollTop = c.scrollHeight;
+  }
+
+  function renderPermission() {
+    const p = st.permission, box = ui.perm; box.textContent = ""; box.classList.toggle("show", !!p);
+    if (!p) return;
+    const h = el("div", "card-h"); h.append(icon("alert"), el("b", null, T("Vuole il tuo permesso")));
+    const cmd = el("code", null, (p.patterns && p.patterns.length ? p.patterns.join("\n") : p.permission) || "");
+    const row = el("div", "row2");
+    const once = el("button", "btn ok", T("Consenti una volta")); once.onclick = () => answer("once");
+    const deny = el("button", "btn", T("Nega")); deny.onclick = () => answer("reject");
+    row.append(once, deny);
+    box.append(h, el("div", "ap-desc", p.permission || ""), cmd, row);
+    paint();
+  }
+
+  function renderDiff() {
+    const d = ui.diff; d.textContent = "";
+    if (!st.diff.length) { if (layout === "window") d.append(el("div", "cod-empty", T("Nessun file modificato in questa sessione."))); return; }
+    d.append(el("div", "cod-lbl", T("File modificati · {n}", { n: st.diff.length })));
+    st.diff.forEach((f) => {
+      const det = el("details", "cod-file"); if (layout === "window" && st.diff.length <= 3) det.open = true;
+      const sum = el("summary");
+      sum.append(el("span", "cod-path", f.path), el("span", "add", "+" + f.additions), el("span", "del", "−" + f.deletions));
+      det.append(sum);
+      const pre = el("pre", "cod-patch");
+      (f.patch || "").split("\n").forEach((l) => {
+        if (/^(diff |index |--- |\+\+\+ )/.test(l)) return;
+        pre.append(el("div", l.startsWith("+") ? "a" : l.startsWith("-") ? "r" : l.startsWith("@@") ? "h" : "", l));
+      });
+      det.append(pre); d.append(det);
+    });
+  }
+
+  Iris.coding = {
+    mount,
+    reload,
+    onAttention: (cb) => { attentionCb = cb; },
+    setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
+    current: () => (st.project ? st.project.path : null),
+    busy: false,
+  };
+})();
+
+</script>
+<script>
+  (async () => {
+    const s = await Iris.backend.getSettings();
+    if (Iris.i18n && Iris.i18n.setLang) Iris.i18n.setLang(s.language || Iris.i18n.guess());
+    const project = new URLSearchParams(location.search).get("project");
+    Iris.coding.mount(document.getElementById("cod"), { layout: "window", project });
+    if (!Iris.isTauri) { // solo demo nel browser: torna all'isola
+      const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "← Isola"; b.style.cssText = "position:fixed;right:12px;bottom:12px;flex:none;z-index:5";
+      b.onclick = () => history.back(); document.body.append(b);
+    }
+  })();
+</script>
+</body>
+</html>

@@ -51,3 +51,9 @@ sed -i '/^API_SERVER_/d' ~/.hermes/.env
 ```
 
 Then restart the gateway.
+
+## Coding section and llama.cpp (optional)
+
+The Coding section talks to your model directly, through OpenCode on your PC. Point it at the same server and model Hermes uses (Settings → Coding settings → llama.cpp address, ending in `/v1`): a llama.cpp router keeps one model loaded at a time, and a second model would unload the first.
+
+So that Hermes and OpenCode don't wait for each other, the server needs more than one slot. Check `http://<server>:8080/slots`: one entry per slot. If there is only one, add `parallel = 2` to the model's preset (or `-np 2` on the command line). With a unified KV cache (`n_ctx` the same on every slot) the slots share one context pool: two long sessions at the same time make each other slower.

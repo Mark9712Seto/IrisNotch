@@ -81,6 +81,9 @@ The eyes follow the real events of every Hermes run:
 | ✅ | **Done** | just finished |
 | ⚫ | **Asleep** | Hermes can't be reached |
 
+### 🧑‍💻 Coding, with your own model (optional)
+Turn on the Coding section and Iris becomes a face for a coding agent too: [OpenCode](https://opencode.ai) on your PC, connected straight to your llama.cpp (or any OpenAI-compatible server), separate from the Hermes chat. Pick a project folder, tell it what to do (typing or talking), allow its commands one at a time or for the whole session, and follow the changed files in the notch, or pop it out into a window with the full diff and a live preview. Every session starts on "Ask first". Off by default: when it's off, OpenCode is never downloaded or started.
+
 ### ✨ Personality
 
 It blinks, looks around and follows your mouse — sometimes eagerly, sometimes it couldn't care less. Leave the PC alone and it takes a nap; fling the mouse across the screen and it gets dizzy. Every 5 to 40 minutes, a surprise: **more than 150 small animations**, including Pong, Pac-Man, a DVD screensaver, holidays from around the world (Lunar New Year, Holi, Hanami, Star Wars Day, Diwali, Día de los Muertos, Thanksgiving…), greetings that change with the time of day, and confetti on your birthday.
@@ -126,11 +129,11 @@ Nothing changes until you press **Save**; while there are unsaved changes a smal
 
 ## Privacy and security
 
-- **No account, no telemetry, no ads.** Iris Notch has no servers of its own; your conversations go only to the Hermes server you choose.
+- **No account, no telemetry, no ads.** Iris Notch has no servers of its own; your conversations go only to the Hermes server you choose (and, with the optional Coding section on, to your own model server).
 - **Keys** (Hermes, Whisper server, TTS server) live in the **Windows Credential Manager**, never in a file, and never go back to the interface.
 - **Your voice** is transcribed on your PC or on your own server. The local voice works offline.
 - **Downloads** (speech model, local voice) happen only after you confirm. The update check only reads the latest release number from GitHub; nothing is installed automatically.
-- From the island you can only approve **once** or **deny**.
+- From the island you can only approve Hermes' actions **once** or **deny** them. In the Coding section, "Allow all" approves OpenCode's commands for the open session only, and is never saved.
 
 Full details in [PRIVACY.md](PRIVACY.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -178,10 +181,11 @@ Free to **use, study, modify and share for any non-commercial purpose**, under t
 - **Voce compatta**: a isola chiusa tieni premuta la scorciatoia e parla; la tacca si allunga, mostra cosa ha capito, e con Invio parte. Via libera e risposta arrivano lì, nella tacca, senza aprire niente.
 - **Ti risponde a voce** con Paola o Riccardo, o in inglese con Lessac e Ryan (Piper, sul processore, circa 85 MB), con le voci di Windows o con un server TTS.
 - **Riprendi** le sessioni nate altrove (Telegram, terminale…) e dai il **via libera** alle azioni, una volta o nega.
+- **Coding con il tuo modello** (facoltativo, spento di serie): progetti con [OpenCode](https://opencode.ai) collegato al tuo llama.cpp, separati dalla chat di Hermes. Chiede il permesso per ogni comando (o per tutta la sessione), mostra i file modificati con il diff e si stacca in una finestra con l'anteprima.
 - **Ha carattere**: più di 150 animazioni a sorpresa, feste di tutto il mondo, saluti secondo l'ora, e puoi aggiungerne di tue con un file JSON.
 
 [**Prova la demo**](https://mark9712seto.github.io/IrisNotch/demo.html) · [Sito](https://mark9712seto.github.io/IrisNotch/) · [Scarica](../../releases/latest) · [Guida all'installazione](docs/installazione.md) · [Accendere l'API server di Hermes](docs/hermes-setup.it.md)
 
-**Privacy**: niente account, statistiche o pubblicità; le chiavi stanno nel Gestore credenziali di Windows; le conversazioni vanno solo al tuo server Hermes. Dettagli in [PRIVACY.md](PRIVACY.md).
+**Privacy**: niente account, statistiche o pubblicità; le chiavi stanno nel Gestore credenziali di Windows; le conversazioni vanno solo al tuo server Hermes (e, con la sezione Coding accesa, al tuo server del modello). Dettagli in [PRIVACY.md](PRIVACY.md).
 
 **Licenza**: uso, modifiche e condivisione gratis per scopi **non commerciali** ([PolyForm Noncommercial 1.0.0](LICENSE)). Venderlo o usarlo in un prodotto a pagamento richiede il permesso scritto di Variety Project. Fork e proposte di modifica sono benvenuti.

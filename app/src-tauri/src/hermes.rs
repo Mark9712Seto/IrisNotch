@@ -162,12 +162,11 @@ impl Hermes {
             match rb.send().await {
                 Ok(r) if r.status().is_success() => {
                     let mut stream = r.bytes_stream();
-                    let mut buf = String::new();
+                    let mut buf: Vec<u8> = Vec::new();
                     while let Some(chunk) = stream.next().await {
                         let Ok(chunk) = chunk else { break };
-                        buf.push_str(&String::from_utf8_lossy(&chunk));
-                        while let Some(pos) = buf.find("\n\n") {
-                            let frame: String = buf.drain(..pos + 2).collect();
+                        buf.extend_from_slice(&chunk);
+                        for frame in take_frames(&mut buf) {
                             if let Some((seq, ev)) = parse_frame(&frame) {
                                 if let Some(s) = seq {
                                     last_seq = Some(s);
@@ -196,6 +195,17 @@ impl Hermes {
             tokio::time::sleep(Duration::from_millis(800 * retries)).await;
         }
     }
+}
+
+/// Cornici SSE complete (finiscono con una riga vuota). Si decodifica solo la cornice intera:
+/// un pezzo di rete può tagliare a metà una lettera accentata (2 byte in UTF-8).
+fn take_frames(buf: &mut Vec<u8>) -> Vec<String> {
+    let mut out = Vec::new();
+    while let Some(pos) = buf.windows(2).position(|w| w == b"\n\n") {
+        let frame: Vec<u8> = buf.drain(..pos + 2).collect();
+        out.push(String::from_utf8_lossy(&frame).into_owned());
+    }
+    out
 }
 
 fn is_terminal(name: &str) -> bool {
@@ -303,5 +313,18 @@ mod tests {
         assert!(is_terminal("run.completed"));
         assert!(is_terminal("run.failed"));
         assert!(!is_terminal("tool.started"));
+    }
+
+    #[test]
+    fn accented_split_across_chunks() {
+        let txt = "data: {\"delta\":\"perché è così\"}\n\n".as_bytes();
+        let cut = txt.iter().position(|&b| b == 0xC3).unwrap() + 1; // a metà della "é"
+        let mut buf = txt[..cut].to_vec();
+        assert!(take_frames(&mut buf).is_empty());
+        buf.extend_from_slice(&txt[cut..]);
+        let f = take_frames(&mut buf);
+        assert_eq!(f.len(), 1);
+        assert!(f[0].contains("perché è così"));
+        assert!(buf.is_empty());
     }
 }

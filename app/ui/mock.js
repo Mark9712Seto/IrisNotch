@@ -4,7 +4,7 @@
   const Iris = (window.Iris = window.Iris || {});
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const now = () => Date.now() / 1000;
-  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [] };
+  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [], "coding-detached": [], wake: [] };
   const emit = (name, p) => listeners[name].forEach((cb) => cb(p));
   // lingua della demo: ?lang=en|it nell'indirizzo, poi l'ultima scelta, poi quella del browser
   const LANG = (() => {
@@ -26,6 +26,7 @@
     debug: false,
     islandSessions: [],
     pinnedLocal: [],
+    coding: { enabled: true, llamaUrl: "http://192.168.41.100:8080/v1", model: "brain", projectsDir: "D:\\Progetti", models: [{ id: "big1", name: "Modello grande", url: "https://api.example/v1", model: "big", hasKey: true }], defaultModel: "iris", projects: [{ name: "hub-assistant", path: "D:\\Progetti\\hub-assistant" }, { name: "irisnotch", path: "\\\\nas\\progetti\\irisnotch" }] },
   };
   let modelDownloaded = true;
   let localInstalled = true, oldQwenMb = 0;
@@ -133,6 +134,64 @@
   const PHRASES = LANG === "en" ? ["What's the weather tomorrow in Rome?", "Add the October electricity bill to the budget", "Set the AC to twenty-four degrees"] : ["Che tempo fa domani a Roma?", "Segna nel budget la bolletta della luce di ottobre", "Abbassa il condizionatore a ventiquattro gradi"];
   let phraseN = 0;
 
+
+  /* ---------- finto OpenCode per la sezione Coding ---------- */
+  let ocInstalled = true, ocSeq = 0, codingCalls = 0;
+  const ocId = (p) => p + "_" + (++ocSeq).toString(36) + Math.random().toString(36).slice(2, 6);
+  const ocSessions = {}; // dir -> [session]
+  const ocMsgs = {}; // sessionID -> [{info, parts}]
+  const ocDiff = {};
+  const ocPending = {};
+  let mockGen = 0, mockGenS = 0;
+  const ocEmit = (dir, type, properties) => emit("coding-event", { dir, event: { type, properties } });
+  const DIFF = [
+    { path: "src/auth/login.page.ts", status: "added", additions: 4, deletions: 0, patch: "@@ -0,0 +1,4 @@\n+export class LoginPage {\n+  user = '';\n+  password = '';\n+}" },
+    { path: "src/app.routes.ts", status: "modified", additions: 2, deletions: 1, patch: "@@ -12,4 +12,5 @@\n export const routes = [\n   { path: '', component: Home },\n-  { path: '**', redirectTo: '' },\n+  { path: 'login', component: LoginPage },\n+  { path: '**', redirectTo: 'login' },\n ];" },
+  ];
+  function ocPart(dir, sid, mid, part) {
+    const m = ocMsgs[sid].find((x) => x.info.id === mid);
+    const i = m.parts.findIndex((p) => p.id === part.id);
+    if (i >= 0) m.parts[i] = part; else m.parts.push(part);
+    ocEmit(dir, "message.part.updated", { part });
+  }
+  async function ocRun(dir, sid, text, files) {
+    const u = { id: ocId("msg"), sessionID: sid, role: "user" };
+    ocMsgs[sid].push({ info: u, parts: [] });
+    ocEmit(dir, "message.updated", { info: u });
+    ocPart(dir, sid, u.id, { id: ocId("prt"), messageID: u.id, sessionID: sid, type: "text", text });
+    (files || []).forEach((f) => ocPart(dir, sid, u.id, { id: ocId("prt"), messageID: u.id, sessionID: sid, type: "file", mime: f.mime, filename: f.filename, url: f.url }));
+    ocEmit(dir, "session.status", { sessionID: sid, status: { type: "busy" } });
+    const a = { id: ocId("msg"), sessionID: sid, role: "assistant" };
+    ocMsgs[sid].push({ info: a, parts: [] });
+    ocEmit(dir, "message.updated", { info: a });
+    await sleep(700);
+    ocPart(dir, sid, a.id, { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "read", state: { status: "completed", input: { filePath: "src/users/users.service.ts" } } });
+    await sleep(700);
+    ocPart(dir, sid, a.id, { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "write", state: { status: "completed", input: { filePath: "src/auth/login.page.ts" } } });
+    ocDiff[sid] = [DIFF[0]];
+    ocEmit(dir, "session.diff", { sessionID: sid, diff: ocDiff[sid] });
+    await sleep(700);
+    const t = { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "text", text: "" };
+    for (const w of L("Ho creato la pagina e aggiunto la rotta. Per firmare i token serve una libreria.", "I created the page and added the route. Signing tokens needs a library.").split(" ")) {
+      t.text += (t.text ? " " : "") + w; ocPart(dir, sid, a.id, Object.assign({}, t)); await sleep(60);
+    }
+    const tool = { id: ocId("prt"), messageID: a.id, sessionID: sid, type: "tool", tool: "bash", state: { status: "running", input: { command: "npm install jsonwebtoken" } } };
+    ocPart(dir, sid, a.id, tool);
+    const req = { id: ocId("per"), sessionID: sid, permission: "bash", patterns: ["npm install jsonwebtoken"], metadata: {}, always: [] };
+    ocPending[req.id] = { dir, sid, aid: a.id, tool };
+    ocEmit(dir, "permission.asked", req);
+  }
+  async function ocAfterReply(id, reply) {
+    const p = ocPending[id]; if (!p) return; delete ocPending[id];
+    const { dir, sid, aid, tool } = p;
+    ocEmit(dir, "permission.replied", { sessionID: sid, requestID: id, reply });
+    await sleep(500);
+    ocPart(dir, sid, aid, Object.assign({}, tool, { state: { status: reply === "reject" ? "error" : "completed", input: tool.state.input } }));
+    if (reply !== "reject") { ocDiff[sid] = DIFF; ocEmit(dir, "session.diff", { sessionID: sid, diff: DIFF }); }
+    ocPart(dir, sid, aid, { id: ocId("prt"), messageID: aid, sessionID: sid, type: "text", text: reply === "reject" ? L("Ok, non installo niente. Ti lascio la pagina pronta.", "Ok, nothing installed. The page is ready.") : L("Fatto: libreria installata e login collegato.", "Done: library installed and login wired up.") });
+    ocEmit(dir, "session.idle", { sessionID: sid });
+  }
+
   Iris.mock = {
     getSettings: async () => JSON.parse(JSON.stringify(settings)),
     saveSettings: async (s, secrets) => {
@@ -202,9 +261,45 @@
     openLogs: async () => {},
     checkUpdate: async () => ({ available: false }),
     openLink: async (url) => window.open(url, "_blank"),
-    appInfo: async () => ({ version: "0.2.3", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
+    appInfo: async () => ({ version: "0.3.0", repo: "https://github.com/Mark9712Seto/IrisVolto" }),
     localHealth: async () => ({ running: true, ultima_frase: { calcolo_s: 0.31, audio_s: 3.1 } }),
     saveIsland: async () => {},
+    // sezione Coding (finto OpenCode)
+    codingStatus: async () => ({ installed: ocInstalled, version: ocInstalled ? "1.19.6" : null, wanted: "1.19.6" }),
+    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } emit("opencode-install", { frac: null, msg: L("Estraggo OpenCode…", "Extracting OpenCode…") }); await sleep(300); ocInstalled = true; emit("opencode-install", { done: true, error: null }); },
+    codingStart: async () => { codingCalls++; await sleep(300); },
+    codingStop: async () => {},
+    codingCheckFolder: async (path) => { codingCalls++; await sleep(120); return { ok: true, network: /^(\\\\|\/\/)/.test(path), git: true, error: null }; },
+    codingFollow: async () => {},
+    codingSessions: async (dir) => { codingCalls++; return (ocSessions[dir] || []).slice(); },
+    codingCreate: async (dir, title) => { const s = { id: ocId("ses"), title, directory: dir, time: { updated: Date.now() } }; (ocSessions[dir] = ocSessions[dir] || []).unshift(s); ocMsgs[s.id] = []; return s; },
+    codingRename: async (dir, id, title) => { const s = (ocSessions[dir] || []).find((x) => x.id === id); if (s) s.title = title; },
+    codingDelete: async (dir, id) => { ocSessions[dir] = (ocSessions[dir] || []).filter((x) => x.id !== id); delete ocMsgs[id]; },
+    codingMessages: async (dir, id) => JSON.parse(JSON.stringify(ocMsgs[id] || [])),
+    codingSend: async (dir, id, text, files, model) => { ocRun(dir, id, text, files); },
+    codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
+    codingDiff: async (dir, id) => ocDiff[id] || [],
+    codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
+    codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingProjectsDir: async () => settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris",
+    codingNewProject: async (v) => { v = v.trim(); const full = /^([a-z]:[\\/]|\\\\|\/)/i.test(v); if (!full && /[\\/:*?"<>|]/.test(v)) throw L("Scrivi un nome oppure il percorso completo", "Type a name or a full path"); const path = full ? v : (settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris") + "\\" + v; const name = path.split(/[\\/]/).filter(Boolean).pop(); if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); return { name, path }; },
+    codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
+    llamaStatus: async () => { const t = Date.now() / 1000, busy = Math.floor(t / 6) % 2 === 0; mockGen += busy ? 84 : 0; mockGenS += busy ? 2 : 0;
+      return { slots: [{ id: 0, ctx: 65536, busy, decoded: 120 }, { id: 1, ctx: 65536, busy: false, decoded: 0 }], metrics: { tokens_predicted_total: mockGen, tokens_predicted_seconds_total: mockGenS, prompt_tokens_total: 9000, prompt_seconds_total: 10, requests_processing: busy ? 1 : 0, requests_deferred: 0 } }; },
+    codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
+    onCodingEvent: (cb) => listeners["coding-event"].push(cb),
+    onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
+    // nella demo la "finestra" è una pagina a parte (window.open spesso è bloccato): si torna indietro col pulsante in alto
+    codingDetached: async () => [],
+    codingWindowSession: async () => {},
+    onCodingDetached: (cb) => listeners["coding-detached"].push(cb),
+    onWake: (cb) => listeners.wake.push(cb),
+    wake: (p) => emit("wake", p), // solo demo: simula la parola di attivazione
+    openCodingWindow: async (project, session) => { location.assign("coding.html?" + new URLSearchParams({ project: project || "", session: session || "" })); },
+    configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),
+    configPreview: async (text) => { const f = JSON.parse(text); if (f.version !== 1 || f.app !== "iris-notch") throw new Error(L("File non valido", "Invalid file")); return { hermesUrl: f.settings.hermesUrl, llamaUrl: f.settings.coding && f.settings.coding.llamaUrl, keys: Object.keys(f.secrets || {}).length, projects: f.projects || [] }; },
+    configImport: async () => {},
+    _codingCalls: () => codingCalls,
     // solo demo: simula la scorciatoia "premi e parla"
     _ptt: (down) => emit("ptt", down ? "pressed" : "released"),
     _setReachable: null,
