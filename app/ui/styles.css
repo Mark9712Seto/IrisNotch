@@ -56,7 +56,8 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .head{display:none;position:absolute;left:10px;right:10px;top:0;height:52px;align-items:center;gap:4px;min-width:0}
 /* barra A: due metà uguali, in mezzo lo spazio degli occhi (122 px + respiro) */
 .hl,.hr{flex:1;min-width:0;display:flex;align-items:center;gap:4px}
-.hl{margin-right:75px}.hr{margin-left:75px;justify-content:flex-end}
+/* spazio per gli occhi: quelli visibili sono stretti, il riquadro (122px) è largo per le animazioni */
+.hl{margin-right:46px}.hr{margin-left:46px;justify-content:flex-end}
 .cod-title{display:none;align-items:center;gap:7px;min-width:0;padding:0 6px;font-weight:600;font-size:13.5px;color:var(--fg)}
 .cod-title i{width:16px;height:16px;color:var(--accent);flex:none}
 .cod-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -48,6 +48,8 @@
   const toolName = (t) => T(TOOL_NAMES[t] || TOOL_NAMES[String(t).split(/[._]/)[0]] || String(t));
 
   // modalità debug: nel log tutte le azioni (gli errori ci vanno sempre)
+  // titolo della conversazione: se non ci sta, intero passandoci sopra col mouse
+  const setTitle = (t) => { $("sessTitle").textContent = t; $("sessBtn").title = t; };
   const dlog = (msg) => { if (settings && settings.debug && B.log) B.log("debug", msg); };
   function setState(s, text) {
     if (isl.dataset.state !== s) dlog(`stato: ${s}${text ? " (" + text + ")" : ""}`);
@@ -601,7 +603,7 @@
     try {
       await B.renameSession(id, title);
       const s = allSessions.find((x) => x.id === id); if (s) s.title = title;
-      if (session && session.id === id) { session.title = title; $("sessTitle").textContent = title; }
+      if (session && session.id === id) { session.title = title; setTitle(title); }
       renderMenu();
     } catch (e) { setState("error", T("Rinomina: {e}", { e: String(e.message || e) })); setTimeout(() => isl.dataset.state === "error" && setState("idle"), 3000); }
   }
@@ -662,14 +664,14 @@
     if (last && Date.now() / 1000 - (last.last_active || 0) < 6 * 3600) openSession(last); else showHello();
   }
   function showHello() {
-    session = null; $("sessTitle").textContent = T("Nuova conversazione");
+    session = null; setTitle(T("Nuova conversazione"));
     $("chat").innerHTML = `<div class="hello"><b>${T("Ciao! Come posso aiutarti?")}</b>${T("Scrivi qui sotto, oppure tieni premuto {k} e parla.", { k: `<b style="display:inline;font-size:inherit">${esc((settings && settings.shortcuts.ptt) || T("la scorciatoia"))}</b>` })}</div>`;
   }
   function newSession() { closeMenu(); showHello(); $("input").focus(); }
   async function openSession(s) {
     closeMenu(); if (!s) return;
     session = { id: s.id, title: s.title || s.preview || T("Senza titolo") };
-    $("sessTitle").textContent = session.title;
+    setTitle(session.title);
     $("chat").innerHTML = "";
     const msgs = await B.getMessages(s.id);
     for (const m of msgs) {
@@ -778,7 +780,7 @@
     lastSent = text;
     if (!session) {
       const s = await B.createSession();
-      session = { id: s.id, title: text.slice(0, 48) }; $("sessTitle").textContent = session.title;
+      session = { id: s.id, title: text.slice(0, 48) }; setTitle(session.title);
       mineIds.add(s.id); saveLocal(); dlog("sessione nuova dall'isola: " + s.id);
     }
     addMsg("user", text); scrollDown();
