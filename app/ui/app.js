@@ -883,7 +883,13 @@
     scrollDown();
   }
   function hideApproval() { $("approval").classList.remove("show"); if (mini && mini.kind === "approval") hideMini(); }
+  let codingAp = false; // la tacca sta chiedendo un permesso per l'agente Coding, non per Hermes
   async function decide(choice) {
+    if (codingAp && miniAp()) {
+      codingAp = false; eyes.setState(choice === "deny" ? "sad" : "happy");
+      hideMini(); setState("thinking");
+      return Iris.coding.answer(choice);
+    }
     if (!run) return hideApproval();
     if (mini && mini.kind === "approval") eyes.setState(choice === "deny" ? "sad" : "happy");
     hideApproval(); setState("thinking");
@@ -1458,9 +1464,17 @@
   $("optMenu").addEventListener("click", () => $("optMenu").classList.remove("show"));
   document.addEventListener("pointerdown", (e) => { if (!$("optMenu").contains(e.target) && e.target !== $("optBtn") && !$("optBtn").contains(e.target)) $("optMenu").classList.remove("show"); });
   $("popBtn").onclick = () => B.openCodingWindow(Iris.coding.current()).catch((e) => B.log("errore", e));
-  Iris.coding.onAttention((on) => {
-    if (on) { setMode("coding"); setState("approval"); expand(); }
-    else if (isl.dataset.state === "approval") setState(Iris.coding.busy ? "thinking" : "idle");
+  /* permesso chiesto dall'agente Coding: a isola chiusa si chiede nella tacca allungata (Sì / No), come in Chat;
+     a isola aperta, o se lo chiede un altro progetto, si apre il Coding con la scheda completa */
+  Iris.coding.onAttention((on, p) => {
+    if (on && p && !expanded && !run && !voiceMode) {
+      codingAp = true; setMode("coding"); Iris.tts.chime("attention");
+      const cmd = (p.patterns && p.patterns.length ? p.patterns.join("\n") : "") || "";
+      return miniApproval({ description: T("L'agente Coding vuole usare: {p}", { p: p.permission || "?" }), command: cmd });
+    }
+    if (on) { codingAp = false; setMode("coding"); setState("approval"); expand(); return; }
+    if (codingAp) { codingAp = false; if (miniAp()) hideMini(); }
+    if (isl.dataset.state === "approval") setState(Iris.coding.busy ? "thinking" : "idle");
   });
   // gli occhi seguono anche il lavoro dell'agente Coding (pensa, usa uno strumento, scrive), come in Chat
   Iris.coding.onActivity((s, tool) => {

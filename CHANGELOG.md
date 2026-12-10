@@ -11,6 +11,7 @@
 - **Export / import settings:** Settings → Configuration saves everything to `iris-config.json` in Downloads. API keys go in only if you tick the box; projects too, and when you import Iris asks where each project folder is on that PC.
 - **Shared context between sessions:** every project gets an `IRIS-CONTESTO.md` file in its folder (created once, never overwritten). OpenCode hands it to every session, and the agent keeps it up to date (decisions, in progress, done, to do), so a new session picks up where the last one stopped and two open sessions don't redo each other's work.
 - **Sessions:** rename and delete them from the list (hover a session). Several projects can be expanded at once.
+- **Coding permissions in the notch:** with the island closed, the coding agent's requests are asked in the stretched notch, like in Chat (Enter allows once, Esc denies, click the eyes to see everything).
 - **The eyes follow the coding agent too:** thinking, using a tool, writing, done, like in Chat.
 - **Island:** the open island can be dragged by its top bar (eyes included) without closing it; from the bubble it now opens from the centre towards both sides, like the notch.
 
@@ -62,6 +63,7 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 - **Esporta / importa le impostazioni:** Impostazioni → Configurazione salva tutto in `iris-config.json` nella cartella Download. Le chiavi API ci finiscono solo se spunti la casella; anche i progetti, e all'importazione Iris chiede dov'è la cartella di ogni progetto su quel PC.
 - **Contesto condiviso tra le sessioni:** ogni progetto ha un file `IRIS-CONTESTO.md` nella sua cartella (creato una volta, mai sovrascritto). OpenCode lo passa a ogni sessione e l'agente lo tiene aggiornato (decisioni, in corso, fatto, da fare): una sessione nuova riparte da dove si era rimasti e due sessioni aperte non rifanno lo stesso lavoro.
 - **Sessioni:** si rinominano e si eliminano dall'elenco (passa il mouse sulla sessione). Più progetti possono restare aperti insieme.
+- **Permessi del Coding nella tacca:** a isola chiusa le richieste dell'agente Coding si chiedono nella tacca allungata, come in Chat (Invio una volta, Esc nega, clic sugli occhi per vedere tutto).
 - **Gli occhi seguono anche l'agente Coding:** pensa, usa uno strumento, scrive, fatto, come in Chat.
 - **Isola:** da aperta si trascina dalla barra in alto (occhi compresi) senza richiudersi; dalla bolla ora si apre dal centro verso entrambi i lati, come la tacca.
 ### v0.2.3 — 09/12/2026

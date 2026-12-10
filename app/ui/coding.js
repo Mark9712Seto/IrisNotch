@@ -189,7 +189,7 @@
       case "message.part.delta": appendDelta(p); renderChat(); if ((p.field || "text") === "text") activity("replying"); break;
       case "permission.asked":
         if (st.allowAll) { B().codingReply(dir, p.id, "once").catch(showErr); break; }
-        st.permission = p; renderPermission(); attentionCb(true); break;
+        st.permission = p; renderPermission(); attentionCb(true, p); break;
       case "permission.replied":
         if (st.permission && st.permission.id === (p.requestID || p.permissionID || p.id)) { st.permission = null; renderPermission(); attentionCb(false); }
         break;
@@ -494,6 +494,7 @@
     reload,
     onAttention: (cb) => { attentionCb = cb; },
     onActivity: (cb) => { activityCb = cb; },
+    answer: (reply) => answer(reply === "once" ? "once" : "reject"), // risposta dalla tacca: "once" oppure nega
     setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
     current: () => (st.project ? st.project.path : null),
     busy: false,
