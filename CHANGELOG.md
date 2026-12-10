@@ -9,6 +9,10 @@
 - **In the notch or in a window:** a Chat / Coding switch at the top; in Coding the island opens wider, with projects, chat, permission requests and the changed files with their diff. ⧉ opens the same session in a full window with the diff beside the chat and a Preview tab for web apps (`http://localhost:…`).
 - **Asks before it acts:** every session starts on "Ask first": commands in the terminal need your OK (the eyes turn red), file edits inside the project are allowed. "Allow all", under the chat, only lasts for the open session and is never saved.
 - **Export / import settings:** Settings → Configuration saves everything to `iris-config.json` in Downloads. API keys go in only if you tick the box; projects too, and when you import Iris asks where each project folder is on that PC.
+- **Shared context between sessions:** every project gets an `IRIS-CONTESTO.md` file in its folder (created once, never overwritten). OpenCode hands it to every session, and the agent keeps it up to date (decisions, in progress, done, to do), so a new session picks up where the last one stopped and two open sessions don't redo each other's work.
+- **Sessions:** rename and delete them from the list (hover a session). Several projects can be expanded at once.
+- **The eyes follow the coding agent too:** thinking, using a tool, writing, done, like in Chat.
+- **Island:** the open island can be dragged by its top bar (eyes included) without closing it; from the bubble it now opens from the centre towards both sides, like the notch.
 
 ## v0.2.3 — 2026-12-09
 
@@ -56,6 +60,10 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 - **Nel notch o in finestra:** in alto il selettore Chat / Coding; in Coding l'isola si apre più larga, con progetti, chat, richieste di permesso e i file modificati con il loro diff. ⧉ apre la stessa sessione in una finestra completa, con il diff accanto alla chat e la scheda Anteprima per le app web (`http://localhost:…`).
 - **Chiede prima di agire:** ogni sessione parte da «Chiedi prima»: i comandi nel terminale vogliono il tuo via libera (gli occhi diventano rossi), le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta e non viene mai salvato.
 - **Esporta / importa le impostazioni:** Impostazioni → Configurazione salva tutto in `iris-config.json` nella cartella Download. Le chiavi API ci finiscono solo se spunti la casella; anche i progetti, e all'importazione Iris chiede dov'è la cartella di ogni progetto su quel PC.
+- **Contesto condiviso tra le sessioni:** ogni progetto ha un file `IRIS-CONTESTO.md` nella sua cartella (creato una volta, mai sovrascritto). OpenCode lo passa a ogni sessione e l'agente lo tiene aggiornato (decisioni, in corso, fatto, da fare): una sessione nuova riparte da dove si era rimasti e due sessioni aperte non rifanno lo stesso lavoro.
+- **Sessioni:** si rinominano e si eliminano dall'elenco (passa il mouse sulla sessione). Più progetti possono restare aperti insieme.
+- **Gli occhi seguono anche l'agente Coding:** pensa, usa uno strumento, scrive, fatto, come in Chat.
+- **Isola:** da aperta si trascina dalla barra in alto (occhi compresi) senza richiudersi; dalla bolla ora si apre dal centro verso entrambi i lati, come la tacca.
 ### v0.2.3 — 09/12/2026
 
 - **Correzione: Iris non partiva sui PC senza driver video** (per esempio le macchine virtuali): Windows diceva `vulkan-1.dll was not found`. Ora l'installer mette il loader Vulkan accanto al programma; senza driver della scheda video, la trascrizione vocale locale usa la CPU.
