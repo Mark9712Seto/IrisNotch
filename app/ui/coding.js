@@ -16,7 +16,7 @@
   const paint = () => Iris.paintIcons && Iris.paintIcons(root);
   const sessionOf = (ev) => { const p = ev.properties || {}; return p.sessionID || (p.info && p.info.sessionID) || (p.part && p.part.sessionID) || null; };
 
-  let root = null, layout = "compact", settings = null, attentionCb = () => {};
+  let root = null, layout = "compact", settings = null, attentionCb = () => {}, activityCb = () => {};
   const st = {
     project: null, // {name, path}
     folder: null, // esito del controllo cartella
@@ -31,6 +31,9 @@
     error: null,
     installing: null,
     ready: false,
+    open: new Set(), // progetti espansi nell'elenco: ognuno si apre e chiude da solo
+    sessBy: new Map(), // cartella -> sessioni, per i progetti espansi
+    folderBy: new Map(), // cartella -> esito del controllo cartella
   };
   const ui = {};
 
@@ -74,17 +77,38 @@
 
   /* ---------- progetti e sessioni ---------- */
 
+  // controlla la cartella e carica le sue sessioni (anche per un progetto solo espanso, non aperto)
+  async function loadSessions(p) {
+    const f = await B().codingCheckFolder(p.path);
+    st.folderBy.set(p.path, f);
+    if (!f.ok || !st.ready) return f;
+    await B().codingFollow(p.path);
+    st.sessBy.set(p.path, await B().codingSessions(p.path));
+    return f;
+  }
+  // il progetto su cui si lavora: chat, banner e titolo seguono lui
+  function selectProject(p) {
+    if (st.project && st.project.path === p.path) return;
+    st.project = p; st.session = null; clearChat();
+    st.folder = st.folderBy.get(p.path) || null; st.sessions = st.sessBy.get(p.path) || [];
+    renderBanner(); document.dispatchEvent(new Event("iris-coding-project"));
+  }
   async function openProject(p) {
-    st.project = p; st.session = null; st.sessions = []; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
-    st.folder = await B().codingCheckFolder(p.path);
-    renderBanner();
-    if (!st.folder.ok || !st.ready) return;
+    st.project = null; selectProject(p); st.open.add(p.path); renderProjects();
     try {
-      await B().codingFollow(p.path);
-      st.sessions = await B().codingSessions(p.path);
+      st.folder = await loadSessions(p);
+      renderBanner();
+      if (!st.folder.ok || !st.ready) return renderProjects();
+      st.sessions = st.sessBy.get(p.path) || [];
       renderSessions();
       if (st.sessions[0]) await openSession(st.sessions[0].id);
     } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
+  }
+  async function toggleProject(p) {
+    if (st.open.has(p.path)) { st.open.delete(p.path); return renderProjects(); }
+    st.open.add(p.path); renderProjects();
+    try { await loadSessions(p); } catch (e) { showErr(e); }
+    renderProjects();
   }
 
   // nome → cartella nuova nella cartella dei progetti; percorso completo → quella cartella (creata se manca)
@@ -107,11 +131,13 @@
   async function removeProject(p) {
     await B().codingRemoveProject(p.path);
     settings = await B().getSettings();
+    st.open.delete(p.path); st.sessBy.delete(p.path); st.folderBy.delete(p.path);
     if (st.project && st.project.path === p.path) { st.project = null; st.session = null; st.sessions = []; st.folder = null; clearChat(); renderBanner(); }
     renderProjects();
   }
 
-  async function openSession(id) {
+  async function openSession(id, p) {
+    if (p) selectProject(p);
     st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode();
     const list = await B().codingMessages(st.project.path, id);
     (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
@@ -119,16 +145,37 @@
     await refreshDiff();
   }
 
-  async function newSession() {
+  async function newSession(p) {
+    if (p && p.path) selectProject(p);
     if (!st.project) return;
     const s = await B().codingCreate(st.project.path, T("Nuova sessione"));
-    st.sessions.unshift(s); await openSession(s.id);
+    if (!st.sessBy.has(st.project.path)) st.sessBy.set(st.project.path, st.sessions);
+    st.sessions = st.sessBy.get(st.project.path); st.sessions.unshift(s); await openSession(s.id);
+  }
+
+  async function renameSession(p, s, title) {
+    try { await B().codingRename(p.path, s.id, title); s.title = title; } catch (e) { showErr(e); }
+    renderSessions();
+  }
+  async function deleteSession(p, s) {
+    try {
+      await B().codingDelete(p.path, s.id);
+      const list = st.sessBy.get(p.path) || [], i = list.indexOf(s); if (i >= 0) list.splice(i, 1);
+      if (st.session === s.id) { st.session = null; clearChat(); if (st.busy) setBusy(false); }
+    } catch (e) { showErr(e); }
+    renderSessions();
   }
 
   /* ---------- eventi ---------- */
 
   function onEvent({ dir, event: ev }) {
     const sid = sessionOf(ev);
+    // nomi e sessioni cambiati (anche dall'altra vista o da OpenCode): l'elenco segue
+    if (ev.type === "session.updated" || ev.type === "session.deleted") {
+      const info = (ev.properties || {}).info || {}, list = st.sessBy.get(dir);
+      const i = list ? list.findIndex((x) => x.id === info.id) : -1;
+      if (i >= 0) { if (ev.type === "session.deleted") list.splice(i, 1); else list[i] = Object.assign({}, list[i], info); renderSessions(); }
+    }
     if (ev.type === "iris.disconnected") { st.error = { kind: "retry", msg: T("Connessione con OpenCode persa") }; renderBanner(); return; }
     if (!st.project || dir !== st.project.path) {
       if (ev.type === "permission.asked") attentionCb(true); // un altro progetto aspetta te
@@ -138,8 +185,8 @@
     const p = ev.properties || {};
     switch (ev.type) {
       case "message.updated": addMsg(p.info); renderChat(); break;
-      case "message.part.updated": setPart(p.part); renderChat(); break;
-      case "message.part.delta": appendDelta(p); renderChat(); break;
+      case "message.part.updated": setPart(p.part); renderChat(); partActivity(p.part); break;
+      case "message.part.delta": appendDelta(p); renderChat(); if ((p.field || "text") === "text") activity("replying"); break;
       case "permission.asked":
         if (st.allowAll) { B().codingReply(dir, p.id, "once").catch(showErr); break; }
         st.permission = p; renderPermission(); attentionCb(true); break;
@@ -149,7 +196,7 @@
       case "session.status": setBusy(!!(p.status && p.status.type === "busy")); break;
       case "session.idle": setBusy(false); refreshDiff(); break;
       case "session.diff": st.diff = p.diff || st.diff; renderDiff(); break;
-      case "session.error": showErr((p.error && (p.error.data && p.error.data.message || p.error.name)) || T("Errore")); setBusy(false); break;
+      case "session.error": showErr((p.error && (p.error.data && p.error.data.message || p.error.name)) || T("Errore")); setBusy(false); activity("error"); break;
     }
   }
 
@@ -177,7 +224,26 @@
     renderDiff();
   }
 
-  function setBusy(b) { st.busy = b; ui.send.hidden = b; ui.stop.hidden = !b; Iris.coding.busy = b; }
+  function setBusy(b) {
+    const was = st.busy;
+    st.busy = b; ui.send.hidden = b; ui.stop.hidden = !b; Iris.coding.busy = b;
+    if (b && !was) activity("thinking");
+    if (!b && was) activity("done");
+  }
+  /* stato degli occhi mentre l'agente lavora (li disegna l'isola): pensa, usa uno strumento, scrive la risposta */
+  let lastAct = null;
+  function activity(s, text) {
+    if (s === lastAct && !text) return;
+    lastAct = s === "done" || s === "error" ? null : s;
+    activityCb(s, text);
+  }
+  function partActivity(part) {
+    if (!part || !st.busy) return;
+    const m = st.msgs.get(part.messageID); if (m && m.role === "user") return;
+    if (part.type === "tool" && part.state && part.state.status === "running") activity("tool", part.tool);
+    else if (part.type === "tool") activity("thinking");
+    else if (part.type === "reasoning") activity("thinking");
+  }
   function showErr(e) { st.error = { kind: "info", msg: String(e) }; renderBanner(); }
 
   /* ---------- azioni ---------- */
@@ -280,28 +346,59 @@
     b.onclick = onclick; return b;
   }
 
-  // albero: ogni progetto con sotto le sue sessioni (solo quello aperto è espanso)
+  // nella riga si modifica solo il nome, al suo posto
+  function editTitle(row, s, done) {
+    const inp = el("input", "cod-ren"); inp.value = s.title || ""; inp.maxLength = 120;
+    row.replaceWith(inp); inp.focus(); inp.select();
+    let fin = false;
+    const finish = (ok) => { if (fin) return; fin = true; const v = inp.value.trim(); inp.replaceWith(row); if (ok && v && v !== s.title) done(v); };
+    inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); };
+    inp.onblur = () => finish(true);
+  }
+  function sessionRow(p, s) {
+    const row = el("div", "cod-srow");
+    const b = item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id, p));
+    const ren = el("button", "cod-x ren"); ren.title = T("Rinomina"); ren.append(icon("edit"));
+    ren.onclick = (e) => { e.stopPropagation(); editTitle(row, s, (v) => renameSession(p, s, v)); };
+    // elimina: il primo clic trasforma il cestino in una spunta, il secondo conferma (entro 3 secondi)
+    const del = el("button", "cod-x"); del.title = T("Elimina"); del.append(icon("trash"));
+    del.onclick = (e) => {
+      e.stopPropagation();
+      if (!del.classList.contains("sure")) {
+        del.classList.add("sure"); del.textContent = ""; del.append(icon("check")); del.title = T("Clicca di nuovo per eliminare (non si può annullare)"); paint();
+        del._t = setTimeout(() => { del.classList.remove("sure"); del.textContent = ""; del.append(icon("trash")); del.title = T("Elimina"); paint(); }, 3000);
+        return;
+      }
+      clearTimeout(del._t); deleteSession(p, s);
+    };
+    row.append(b, ren, del);
+    return row;
+  }
+
+  // albero: ogni progetto con sotto le sue sessioni; ogni progetto si espande e si chiude da solo
   function renderProjects() {
     if (!ui.projects) return;
     ui.projects.textContent = "";
     const list = (settings && settings.coding && settings.coding.projects) || [];
     if (!list.length) ui.projects.append(el("div", "cod-empty", T("Ancora nessun progetto.")));
     list.forEach((p) => {
-      const open = !!(st.project && st.project.path === p.path);
+      const open = st.open.has(p.path), cur = !!(st.project && st.project.path === p.path);
       const row = el("div", "cod-proj" + (open ? " open" : ""));
-      const b = el("button", "cod-item" + (open && !st.session ? " on" : ""));
+      const b = el("button", "cod-item" + (cur && !st.session ? " on" : ""));
       b.title = p.path;
       const txt = el("span", "cod-pt"); txt.append(el("b", null, p.name), el("small", null, p.path));
       b.append(icon("right"), txt);
-      b.onclick = () => (open ? null : openProject(p));
+      b.onclick = () => toggleProject(p);
       const del = el("button", "cod-x"); del.title = T("Togli dall'elenco (la cartella resta sul disco)"); del.append(icon("x"));
       del.onclick = (e) => { e.stopPropagation(); removeProject(p); };
       row.append(b, del); ui.projects.append(row);
       if (!open) return;
       const sub = el("div", "cod-sess");
-      st.sessions.forEach((s) => sub.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
-      if (!st.sessions.length && st.folder && st.folder.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
-      const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; ns.disabled = !(st.folder && st.folder.ok && st.ready);
+      const list = st.sessBy.get(p.path) || [], f = st.folderBy.get(p.path);
+      list.forEach((s) => sub.append(sessionRow(p, s)));
+      if (f && !f.ok) sub.append(el("div", "cod-empty", f.error || T("Cartella non trovata")));
+      else if (!list.length && f && f.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
+      const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = () => newSession(p); ns.disabled = !(f && f.ok && st.ready);
       sub.append(ns); ui.projects.append(sub);
     });
     paint();
@@ -396,6 +493,7 @@
     mount,
     reload,
     onAttention: (cb) => { attentionCb = cb; },
+    onActivity: (cb) => { activityCb = cb; },
     setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
     current: () => (st.project ? st.project.path : null),
     busy: false,
