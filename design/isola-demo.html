@@ -93,6 +93,8 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 
 .body{position:absolute;top:52px;left:0;right:0;bottom:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .2s}
 .island.expanded .body{opacity:1;pointer-events:auto;transition:opacity .25s .12s}
+.island.expanded.mode-anim .body,.island.expanded.mode-anim .head .hl{opacity:0;transition:opacity .12s}
+.head .hl{transition:opacity .25s}
 
 /* menu sessioni */
 .menu{position:absolute;top:2px;left:10px;right:10px;z-index:5;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;max-height:420px;overflow:auto;
@@ -200,6 +202,11 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .settings{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s var(--ease);z-index:6}
 .settings.show{transform:none}
 .set-h{display:flex;align-items:center;gap:6px;padding:0 10px 6px}
+.set-tabs{display:flex;gap:4px;padding:0 14px 10px;overflow-x:auto;flex:none;scrollbar-width:none}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:12.5px;transition:background .15s,color .15s}
+.set-tabs button:hover{color:var(--fg);background:var(--hover)}
+.set-tabs button.on{background:#26304d;border-color:#26304d;color:var(--fg)}
 .set-body{flex:1;overflow:auto;padding:0 16px 10px}
 section{border-top:1px solid #15171f;padding:10px 0 12px}
 section:first-child{border-top:0}
@@ -435,7 +442,9 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 .cod-patch .a{background:rgba(74,222,128,.08)}
 .cod-patch .r{background:rgba(251,113,133,.1)}
 .cod-patch .h{color:var(--muted)}
-.cod-mode{flex:none;align-self:center;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:5px 6px;font-size:12px;max-width:128px}
+.cod-mode{align-self:center;color:var(--muted)}
+.cod-mode i{width:17px;height:17px}
+.cod-mode.all{color:#fbbf24;background:rgba(251,191,36,.1)}
 .cod-comp .mic.on{color:var(--warn)}
 .cod-comp [hidden]{display:none}
 /* finestra Coding staccata */
@@ -443,7 +452,7 @@ body.cod-win{background:#000;height:100%;display:flex}
 body.cod-win .cod{height:100vh}
 .settings .note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
 .imp{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d0e14}
-.imp[hidden],#codingSet[hidden],.set-body[hidden]{display:none}
+.imp[hidden],.set-body[hidden],.set-body section[hidden]{display:none}
 
 .cod-window .cod-main{flex-direction:row}
 .cod-tabs{align-self:flex-start;margin-bottom:8px}
@@ -530,14 +539,15 @@ body.cod-win .cod{height:100vh}
 
     <div class="settings" id="settings">
       <div class="set-h"><button class="ic" id="setBack"><i data-i="back"></i></button><b>Impostazioni</b></div>
+      <div class="set-tabs" id="setTabs"><button data-t="hermes">Hermes</button><button data-t="voce">Voce</button><button data-t="isola">Isola</button><button data-t="generale">Generale</button><button data-t="coding">Coding</button><button data-t="altro">Altro</button></div>
       <div class="set-body">
-        <section>
+        <section data-tab="hermes">
           <h3>Hermes</h3>
           <label>Indirizzo<input id="sUrl" placeholder="http://indirizzo-di-hermes:8642"></label>
           <div class="keyrow"><label>Chiave API <i class="q" data-tip="Si incolla una volta. Viene salvata nel Gestore credenziali di Windows, mai in un file, e non si rivede.">?</i><input id="sKey" type="password" autocomplete="off"></label><button class="btn sm" id="sTest" title="Prova la connessione con Hermes">Test</button></div>
           <span class="res" id="sTestRes"></span>
         </section>
-        <section>
+        <section data-tab="voce">
           <h3>Voce → testo</h3>
           <div class="seg" id="sSttMode"><button data-v="local">Sul mio PC</button><button data-v="server">Server Whisper</button></div>
           <div data-show="local">
@@ -559,7 +569,7 @@ body.cod-win .cod{height:100vh}
             <label data-show="local">Libera la scheda video dopo <i class="q" data-tip="Se non parli per questo tempo, il modello di trascrizione esce dalla memoria della scheda video. Alla volta dopo si ricarica da solo in un paio di secondi. «Mai» lo tiene sempre pronto.">?</i><select id="sUnload"><option value="2">2 minuti fermo</option><option value="10">10 minuti fermo</option><option value="30">30 minuti fermo</option><option value="0">mai</option></select></label>
           </div>
         </section>
-        <section>
+        <section data-tab="voce">
           <h3>Testo → voce</h3>
           <label>Volume della voce: <b id="sVolVal">100%</b> <i class="q" data-tip="Quanto forte parla Iris (e quanto forte suona l'avviso di arrivo). Cambia subito: alla fine del cursore senti un piccolo suono di prova.">?</i><input type="range" id="sVol" min="0" max="100" step="5"></label>
           <div class="pair">
@@ -591,7 +601,7 @@ body.cod-win .cod{height:100vh}
             <label data-show="local">Spegni la voce dopo <i class="q" data-tip="Se non la usi per questo tempo, la voce locale si spegne e libera la memoria della scheda video (circa 2,5 GB). Alla frase dopo si riaccende da sola, con qualche secondo di attesa. «Mai» la tiene sempre pronta.">?</i><select id="lUnload"><option value="2">2 minuti fermo</option><option value="10">10 minuti fermo</option><option value="30">30 minuti fermo</option><option value="0">mai</option></select></label>
           </div>
         </section>
-        <section>
+        <section data-tab="isola">
           <h3>Isola <i class="q" data-tip="Per spostarla tienila premuta e trascinala. Tirata giù dal bordo si stacca e diventa una bolla, anche su un altro schermo; riportata in cima torna tacca. Da aperta si prende dagli occhi.">?</i></h3>
           <div class="row2 two">
             <label>Si apre<select id="sOpenWhen">
@@ -607,14 +617,14 @@ body.cod-win .cod{height:100vh}
             <button class="btn" id="sIslCenter">Rimettila al centro</button>
           </div>
         </section>
-        <section>
+        <section data-tab="isola">
           <h3>Scorciatoie <i class="q" data-tip="Clicca nel campo e premi la combinazione di tasti che vuoi usare: si scrive da sola. Serve almeno un tasto tra Ctrl, Alt, Shift e Win (oppure un tasto F1-F24). Esc annulla.">?</i></h3>
           <div class="row2 two">
             <label>Premi e parla<input id="sPtt" class="keycap" readonly placeholder="Clicca e premi i tasti"></label>
             <label>Apri l'isola<input id="sOpen" class="keycap" readonly placeholder="Clicca e premi i tasti"></label>
           </div>
         </section>
-        <section>
+        <section data-tab="generale">
           <h3>Generale</h3>
           <div class="pair">
             <label>Lingua <i class="q" data-tip="Lingua dell'app, delle voci locali e della trascrizione. Cambiandola l'app si ricarica.">?</i><select id="sLang"><option value="it">Italiano</option><option value="en">English</option></select></label>
@@ -628,14 +638,29 @@ body.cod-win .cod{height:100vh}
             <label>Dimensione <i class="q" data-tip="Ingrandisce o rimpicciolisce tutta l'app insieme: isola, occhi, chat e impostazioni, a piccoli passi da −3 a +4 (0 è la grandezza normale). Si vede subito; si tiene con Salva.">?</i><select id="sZoom"><option value="0.85">−3 · la più piccola</option><option value="0.9">−2</option><option value="0.95">−1</option><option value="1">0 · normale</option><option value="1.05">+1</option><option value="1.1">+2</option><option value="1.2">+3</option><option value="1.3">+4 · la più grande</option></select></label>
           </div>
         </section>
-        <section>
+        <section data-tab="coding">
           <h3>Sezione Coding</h3>
           <div class="pair">
             <label class="chip"><input type="checkbox" id="sCodingOn"><span>Mostra la sezione Coding</span><i class="q" data-tip="Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.">?</i></label>
-            <button class="btn" id="sCodingOpen">Impostazioni Coding ›</button>
           </div>
         </section>
-        <section>
+        <section data-tab="coding">
+          <h3>Modello</h3>
+          <div class="keyrow"><label>Indirizzo llama.cpp <i class="q" data-tip="Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.">?</i><input id="cUrl" placeholder="http://server:8080/v1"></label><button class="btn sm" id="cTest">Test</button></div>
+          <label>Modello<input id="cModel" list="cModels" placeholder="brain"></label><datalist id="cModels"></datalist>
+          <span class="res" id="cTestRes"></span>
+        </section>
+        <section data-tab="coding">
+          <h3>OpenCode</h3>
+          <div class="row2"><span class="res" id="cOcState"></span><button class="btn" id="cOcInstall">Scarica</button></div>
+          <div class="bar-p" id="cOcBar"><div id="cOcProg"></div></div>
+          <label>Cartella progetti predefinita<input id="cDir" placeholder="D:\Progetti"></label>
+        </section>
+        <section data-tab="coding">
+          <h3>Permessi</h3>
+          <p class="note">Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. L'icona a scudo accanto alla chat passa a «Consenti tutto» (fulmine), solo per la sessione aperta.</p>
+        </section>
+        <section data-tab="altro">
           <h3>Configurazione <i class="q" data-tip="Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.">?</i></h3>
           <div class="pair">
             <label class="chip"><input type="checkbox" id="sExpKeys"><span>Includi le chiavi API</span></label>
@@ -645,7 +670,7 @@ body.cod-win .cod{height:100vh}
           <span class="res" id="sCfgRes"></span>
           <div class="imp" id="sImpBox" hidden></div>
         </section>
-        <section>
+        <section data-tab="altro">
           <h3>Debug e prove</h3>
           <div class="pair">
             <label class="chip"><input type="checkbox" id="sDebug"><span>Modalità debug</span><i class="q" data-tip="Registra nel log tutte le azioni, non solo gli errori. Il log non contiene mai le chiavi; il testo dei messaggi ci finisce solo con questa modalità accesa.">?</i></label>
@@ -656,7 +681,7 @@ body.cod-win .cod{height:100vh}
           <div class="row2 wrap"><button class="btn" id="aOpen">Cartella</button><button class="btn" id="aReload">Ricarica</button><button class="btn" id="aTry">Prova le mie</button></div>
           <pre class="logbox" id="sLog"></pre>
         </section>
-        <section class="about"><details>
+        <section class="about" data-tab="altro"><details>
           <summary><h3>Informazioni</h3><span class="about-name">Iris Notch <span id="aboutVer"></span> · Variety Project</span><i data-i="right" class="chev"></i></summary>
           <div class="about-body">
           <p class="help">© 2026 Variety Project. Gratis da usare, modificare e condividere per scopi non commerciali (licenza PolyForm Noncommercial 1.0.0). Venderlo o usarlo in un prodotto a pagamento richiede il nostro permesso.</p>
@@ -665,24 +690,6 @@ body.cod-win .cod{height:100vh}
           <p class="help">Iris Notch è un progetto indipendente: non è affiliato a Nous Research (Hermes Agent) né al progetto Piper. Il programma è fornito così com'è, senza garanzie.</p>
           </div>
         </details></section>
-      </div>
-      <div class="set-body" id="codingSet" hidden>
-        <section>
-          <h3>Modello</h3>
-          <div class="keyrow"><label>Indirizzo llama.cpp <i class="q" data-tip="Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.">?</i><input id="cUrl" placeholder="http://server:8080/v1"></label><button class="btn sm" id="cTest">Test</button></div>
-          <label>Modello<input id="cModel" list="cModels" placeholder="brain"></label><datalist id="cModels"></datalist>
-          <span class="res" id="cTestRes"></span>
-        </section>
-        <section>
-          <h3>OpenCode</h3>
-          <div class="row2"><span class="res" id="cOcState"></span><button class="btn" id="cOcInstall">Scarica</button></div>
-          <div class="bar-p" id="cOcBar"><div id="cOcProg"></div></div>
-          <label>Cartella progetti predefinita<input id="cDir" placeholder="D:\Progetti"></label>
-        </section>
-        <section>
-          <h3>Permessi</h3>
-          <p class="note">Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta.</p>
-        </section>
       </div>
       <div class="set-f"><button class="btn ok" id="sSave"><i data-i="check"></i>Salva</button><button class="btn sm undo" id="sUndo" title="Annulla le modifiche non salvate">Annulla</button><span class="ver"><span id="verTxt"></span><button class="newver" id="newVer" title="Apri la pagina della versione nuova su GitHub"></button></span></div>
     </div>
@@ -823,11 +830,16 @@ body.cod-win .cod{height:100vh}
     "Impostazioni Coding": "Coding settings", "Impostazioni Coding ›": "Coding settings ›", "Sezione Coding": "Coding section",
     "Mostra la sezione Coding": "Show the Coding section", "Configurazione": "Configuration", "Includi le chiavi API": "Include API keys", "Includi progetti": "Include projects",
     "Esporta…": "Export…", "Importa…": "Import…", "Modello": "Model", "Indirizzo llama.cpp": "llama.cpp address", "Cartella progetti predefinita": "Default projects folder",
+    "Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.": "Allow all: runs commands without asking, only in this session. Click to go back to Ask first.",
+    "Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).": "Ask first: terminal commands wait for your OK. Click for Allow all (this session only).",
+    "Nuovo progetto": "New project", "Nome, oppure percorso di una cartella": "Name, or path of a folder", "Crea": "Create",
+    "Nuove cartelle in: {d}": "New folders in: {d}", "Usa la cartella: {d}": "Uses the folder: {d}", "Crea la cartella: {d}": "Creates the folder: {d}",
+    "Togli dall'elenco (la cartella resta sul disco)": "Remove from the list (the folder stays on disk)", "Ancora nessun progetto.": "No projects yet.",
     "Permessi": "Permissions", "Apri in finestra": "Open in window",
     "Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.": "Projects with OpenCode, kept apart from the Hermes chat. When off, it disappears from the island and OpenCode is never downloaded or started.",
     "Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.": "Move your settings to another PC with a file. API keys go in only if you tick the box: keep the file safe.",
     "Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.": "OpenAI-compatible server, ending in /v1. Use the same model as Hermes: llama.cpp keeps one loaded at a time.",
-    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. “Allow all”, under the chat, only applies to the open session.",
+    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. L'icona a scudo accanto alla chat passa a «Consenti tutto» (fulmine), solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. The shield icon next to the chat switches to “Allow all” (lightning bolt), only for the open session.",
   };
   let lang = "it";
   function T(s, vars) {
@@ -875,6 +887,7 @@ body.cod-win .cod{height:100vh}
     sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     redo: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', popout: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>', bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>', dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     send: '<path d="M5 12h13M13 6l6 6-6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
     vol: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
@@ -3394,9 +3407,9 @@ body.cod-win .cod{height:100vh}
     ui.perm = el("div", "card approval cod-perm");
     ui.diff = el("div", "cod-diff");
     const comp = el("div", "composer cod-comp");
-    ui.mode = el("select", "cod-mode"); ui.mode.title = T("Permessi di questa sessione");
-    [["ask", T("Chiedi prima")], ["all", T("Consenti tutto")]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; ui.mode.append(o); });
-    ui.mode.onchange = () => { st.allowAll = ui.mode.value === "all"; if (st.allowAll && st.permission) answer("once"); };
+    // permessi della sessione: icona (scudo = chiedi prima, fulmine = consenti tutto), spiegazione al passaggio del mouse
+    ui.mode = el("button", "ic cod-mode");
+    ui.mode.onclick = () => { st.allowAll = !st.allowAll; renderMode(); if (st.allowAll && st.permission) answer("once"); };
     ui.input = el("textarea"); ui.input.rows = 1; ui.input.placeholder = T("Scrivi cosa deve fare nel progetto…");
     ui.input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
     ui.mic = el("button", "ic mic"); ui.mic.title = T("Premi e parla"); ui.mic.append(icon("mic"));
@@ -3428,6 +3441,7 @@ body.cod-win .cod{height:100vh}
       main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
     }
     root.append(side, main);
+    renderMode();
     paint();
   }
 
@@ -3465,7 +3479,14 @@ body.cod-win .cod{height:100vh}
   }
   const renderSessions = renderProjects;
 
-  function renderMode() { ui.mode.value = st.allowAll ? "all" : "ask"; }
+  function renderMode() {
+    const all = st.allowAll;
+    ui.mode.classList.toggle("all", all); ui.mode.textContent = ""; ui.mode.append(icon(all ? "bolt" : "shield"));
+    ui.mode.title = all
+      ? T("Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.")
+      : T("Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).");
+    paint();
+  }
 
   function renderBanner() {
     const b = ui.banner; b.textContent = ""; b.className = "cod-banner";
@@ -3676,8 +3697,8 @@ body.cod-win .cod{height:100vh}
     }
     return { x: cl(cx - w / 2, 0, scr.w - w), y: 0, w, h };
   }
-  function expandedRect() {
-    const c = collapsedRect(), w = Math.min(EXP.w, scr.w), h = Math.min(EXP.h, scr.wh - 16);
+  function expandedRect(E = EXP) {
+    const c = collapsedRect(), w = Math.min(E.w, scr.w), h = Math.min(E.h, scr.wh - 16);
     if (bubble()) {
       // si apre verso il lato dove c'è più spazio, partendo dall'angolo della bolla
       const left = c.x + c.w / 2 < scr.w / 2, up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
@@ -3732,7 +3753,10 @@ body.cod-win .cod{height:100vh}
     const t = expanded ? expandedRect() : collapsedRect();
     cur = t;
     if (!Iris.isTauri) { win = { x: 0, y: 0 }; setIsland(t, anim); return; }
-    const w = winFor(union(collapsedRect(), expandedRect()));
+    // la finestra copre già anche l'isola Coding: passando Chat ↔ Coding non si ridimensiona e l'isola si anima
+    let all = union(collapsedRect(), expandedRect(EXP_CHAT));
+    if (settings.coding && settings.coding.enabled) all = union(all, expandedRect(EXP_CODING));
+    const w = winFor(all);
     const moved = w.x !== win.x || w.y !== win.y || w.w !== win.w || w.h !== win.h;
     if (moved) { await setWin(w); setIsland(t, false); } else setIsland(t, anim);
   }
@@ -4817,7 +4841,7 @@ body.cod-win .cod{height:100vh}
   $("sBorder").oninput = () => { settings.island.border = +$("sBorder").value; $("sBorderVal").textContent = settings.island.border + " px"; place(false); };
   $("sShowArea").onchange = () => isl.classList.toggle("show-area", $("sShowArea").checked);
   $("sIslCenter").onclick = async () => { Object.assign(settings.island, { mode: "top", x: null, y: null, screen: "" }); scr = Iris.isTauri ? zs(await B.screenInfo(null).catch(() => scr)) : scr; place(false); B.saveIsland(settings.island).catch(() => {}); };
-  $("setBack").onclick = () => ($("codingSet").hidden ? closeSettings() : showCodingSet(false));
+  $("setBack").onclick = () => closeSettings();
   $("sSave").onclick = async () => {
     const secrets = readSettings();
     const langPrima = Iris.lang;
@@ -4923,17 +4947,20 @@ body.cod-win .cod{height:100vh}
     $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
     $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
   }
-  function showCodingSet(on) {
-    $("settings").querySelector(".set-body:not(#codingSet)").hidden = on; $("codingSet").hidden = !on;
-    $("settings").querySelector(".set-h b").textContent = T(on ? "Impostazioni Coding" : "Impostazioni");
-    if (on) ocState();
+  // impostazioni a schede: una sola pagina, le sezioni si mostrano per scheda (in Coding si apre sulla scheda Coding)
+  function showTab(t) {
+    $("setTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    $("settings").querySelectorAll(".set-body section[data-tab]").forEach((x) => (x.hidden = x.dataset.tab !== t));
+    $("settings").querySelector(".set-body").scrollTop = 0;
+    if (t === "coding") ocState();
   }
+  function showCodingSet(on) { showTab(on ? "coding" : "hermes"); }
+  $("setTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => showTab(b.dataset.t)));
   async function ocState() {
     const st = await B.codingStatus();
     $("cOcState").textContent = st.installed ? T("Versione {v} · scaricato", { v: st.version }) : T("Non ancora scaricato (circa 80 MB)");
     $("cOcInstall").textContent = T(st.installed ? (st.version !== st.wanted ? "Aggiorna" : "Riscarica") : "Scarica");
   }
-  $("sCodingOpen").onclick = () => showCodingSet(true);
   $("cTest").onclick = async () => {
     $("cTestRes").textContent = T("Provo…");
     try {
@@ -4978,13 +5005,19 @@ body.cod-win .cod{height:100vh}
   let codingMounted = false;
   function setMode(m) {
     const coding = m === "coding";
-    isl.classList.toggle("coding-mode", coding);
-    EXP = coding ? EXP_CODING : EXP_CHAT;
     $("modeTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-    $("popBtn").hidden = !coding;
-    codTitle();
-    if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
-    if (expanded) place(true);
+    if (coding === isl.classList.contains("coding-mode")) return;
+    const apply = () => {
+      isl.classList.toggle("coding-mode", coding);
+      EXP = coding ? EXP_CODING : EXP_CHAT;
+      $("popBtn").hidden = !coding;
+      codTitle();
+      if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
+    };
+    if (!expanded) return apply();
+    // il contenuto sfuma, l'isola cambia misura (transizione CSS), poi il contenuto nuovo riappare
+    isl.classList.add("mode-anim");
+    setTimeout(() => { apply(); place(true); setTimeout(() => isl.classList.remove("mode-anim"), 380); }, 130);
   }
   function renderCodingToggle() {
     const on = !!(settings.coding && settings.coding.enabled);

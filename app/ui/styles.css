@@ -195,6 +195,11 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .settings{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s var(--ease);z-index:6}
 .settings.show{transform:none}
 .set-h{display:flex;align-items:center;gap:6px;padding:0 10px 6px}
+.set-tabs{display:flex;gap:4px;padding:0 14px 10px;overflow-x:auto;flex:none;scrollbar-width:none}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:12.5px;transition:background .15s,color .15s}
+.set-tabs button:hover{color:var(--fg);background:var(--hover)}
+.set-tabs button.on{background:#26304d;border-color:#26304d;color:var(--fg)}
 .set-body{flex:1;overflow:auto;padding:0 16px 10px}
 section{border-top:1px solid #15171f;padding:10px 0 12px}
 section:first-child{border-top:0}
@@ -440,7 +445,7 @@ body.cod-win{background:#000;height:100%;display:flex}
 body.cod-win .cod{height:100vh}
 .settings .note{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
 .imp{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d0e14}
-.imp[hidden],#codingSet[hidden],.set-body[hidden]{display:none}
+.imp[hidden],.set-body[hidden],.set-body section[hidden]{display:none}
 
 .cod-window .cod-main{flex-direction:row}
 .cod-tabs{align-self:flex-start;margin-bottom:8px}

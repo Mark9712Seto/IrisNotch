@@ -1264,7 +1264,7 @@
   $("sBorder").oninput = () => { settings.island.border = +$("sBorder").value; $("sBorderVal").textContent = settings.island.border + " px"; place(false); };
   $("sShowArea").onchange = () => isl.classList.toggle("show-area", $("sShowArea").checked);
   $("sIslCenter").onclick = async () => { Object.assign(settings.island, { mode: "top", x: null, y: null, screen: "" }); scr = Iris.isTauri ? zs(await B.screenInfo(null).catch(() => scr)) : scr; place(false); B.saveIsland(settings.island).catch(() => {}); };
-  $("setBack").onclick = () => ($("codingSet").hidden ? closeSettings() : showCodingSet(false));
+  $("setBack").onclick = () => closeSettings();
   $("sSave").onclick = async () => {
     const secrets = readSettings();
     const langPrima = Iris.lang;
@@ -1370,17 +1370,20 @@
     $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
     $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
   }
-  function showCodingSet(on) {
-    $("settings").querySelector(".set-body:not(#codingSet)").hidden = on; $("codingSet").hidden = !on;
-    $("settings").querySelector(".set-h b").textContent = T(on ? "Impostazioni Coding" : "Impostazioni");
-    if (on) ocState();
+  // impostazioni a schede: una sola pagina, le sezioni si mostrano per scheda (in Coding si apre sulla scheda Coding)
+  function showTab(t) {
+    $("setTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    $("settings").querySelectorAll(".set-body section[data-tab]").forEach((x) => (x.hidden = x.dataset.tab !== t));
+    $("settings").querySelector(".set-body").scrollTop = 0;
+    if (t === "coding") ocState();
   }
+  function showCodingSet(on) { showTab(on ? "coding" : "hermes"); }
+  $("setTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => showTab(b.dataset.t)));
   async function ocState() {
     const st = await B.codingStatus();
     $("cOcState").textContent = st.installed ? T("Versione {v} · scaricato", { v: st.version }) : T("Non ancora scaricato (circa 80 MB)");
     $("cOcInstall").textContent = T(st.installed ? (st.version !== st.wanted ? "Aggiorna" : "Riscarica") : "Scarica");
   }
-  $("sCodingOpen").onclick = () => showCodingSet(true);
   $("cTest").onclick = async () => {
     $("cTestRes").textContent = T("Provo…");
     try {

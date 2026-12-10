@@ -138,7 +138,7 @@
     "Progetti con OpenCode, separati dalla chat con Hermes. Spenta, sparisce dall'isola e OpenCode non viene né scaricato né avviato.": "Projects with OpenCode, kept apart from the Hermes chat. When off, it disappears from the island and OpenCode is never downloaded or started.",
     "Porta le impostazioni su un altro PC con un file. Le chiavi API ci finiscono solo se spunti la casella: tienilo al sicuro.": "Move your settings to another PC with a file. API keys go in only if you tick the box: keep the file safe.",
     "Server compatibile OpenAI, con /v1 in fondo. Usa lo stesso modello di Hermes: llama.cpp ne tiene caricato uno alla volta.": "OpenAI-compatible server, ending in /v1. Use the same model as Hermes: llama.cpp keeps one loaded at a time.",
-    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. “Allow all”, under the chat, only applies to the open session.",
+    "Ogni sessione parte da «Chiedi prima»: OpenCode chiede prima di ogni comando nel terminale, le modifiche ai file dentro il progetto sono libere. L'icona a scudo accanto alla chat passa a «Consenti tutto» (fulmine), solo per la sessione aperta.": "Every session starts on “Ask first”: OpenCode asks before every terminal command, file edits inside the project are allowed. The shield icon next to the chat switches to “Allow all” (lightning bolt), only for the open session.",
   };
   let lang = "it";
   function T(s, vars) {
