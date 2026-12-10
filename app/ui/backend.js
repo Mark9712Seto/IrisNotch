@@ -107,7 +107,6 @@
     onCodingEvent: on("coding-event"),
     codingDetached: () => invoke("coding_detached"),
     codingWindowSession: (session) => invoke("coding_window_session", { session }),
-    codingReattach: (session) => invoke("coding_reattach", { session }),
     onCodingDetached: on("coding-detached"),
     openCodingWindow: (project, session) => invoke("open_coding_window", { project: project || null, session: session || null }),
     configExport: (includeKeys, includeProjects) => invoke("config_export", { includeKeys, includeProjects }),

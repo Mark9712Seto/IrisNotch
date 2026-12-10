@@ -527,7 +527,7 @@ pub async fn open_coding_window(app: AppHandle, project: Option<String>, session
     Ok(())
 }
 
-/// l'isola mostra "Sessione in finestra" (con Riattacca) per le sessioni aperte ora nelle finestre
+/// l'isola segna nell'elenco le sessioni aperte anche in una finestra
 fn emit_detached(app: &AppHandle) {
     let _ = app.emit("coding-detached", json!({ "sessions": coding_detached(app.clone()) }));
 }
@@ -564,15 +564,6 @@ pub fn coding_detached(app: AppHandle) -> Vec<String> {
 pub fn coding_window_session(app: AppHandle, window: tauri::WebviewWindow, session: String) {
     app.state::<CodingState>().windows.lock().unwrap().insert(window.label().to_string(), session);
     emit_detached(&app);
-}
-
-/// riattacca: chiude la finestra che mostra quella sessione (l'evento "Destroyed" avvisa l'isola)
-#[tauri::command]
-pub fn coding_reattach(app: AppHandle, session: String) {
-    let label = app.state::<CodingState>().windows.lock().unwrap().iter().find(|(_, v)| **v == session).map(|(k, _)| k.clone());
-    if let Some(w) = label.and_then(|l| app.get_webview_window(&l)) {
-        let _ = w.close();
-    }
 }
 
 fn urlencode(s: &str) -> String {

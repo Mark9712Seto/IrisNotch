@@ -34,7 +34,7 @@
     open: new Set(), // progetti espansi nell'elenco: ognuno si apre e chiude da solo
     sessBy: new Map(), // cartella -> sessioni, per i progetti espansi
     folderBy: new Map(), // cartella -> esito del controllo cartella
-    detached: new Set(), // sessioni aperte in una finestra staccata (nell'isola al loro posto c'è "Riattacca")
+    detached: new Set(), // sessioni aperte anche in una finestra (restano usabili qui: le due viste ricevono gli stessi eventi)
   };
   const ui = {};
 
@@ -49,8 +49,8 @@
     build();
     B().onCodingEvent(onEvent);
     if (!opts0.session && B().onCodingDetached) {
-      B().onCodingDetached(({ sessions }) => { st.detached = new Set(sessions || []); renderSessions(); renderDetached(); });
-      B().codingDetached().then((l) => { (l || []).forEach((x) => st.detached.add(x)); renderSessions(); renderDetached(); }).catch(() => {});
+      B().onCodingDetached(({ sessions }) => { st.detached = new Set(sessions || []); renderSessions(); });
+      B().codingDetached().then((l) => { (l || []).forEach((x) => st.detached.add(x)); renderSessions(); }).catch(() => {});
     }
     B().onOpencodeInstall((p) => {
       if (!p.done) { st.installing = p; renderBanner(); return; }
@@ -144,7 +144,7 @@
 
   async function openSession(id, p) {
     if (p) selectProject(p);
-    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode(); renderDetached(); renderModels();
+    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode(); renderModels();
     if (opts0.session) { const s = st.sessions.find((x) => x.id === id); document.title = (s && s.title ? s.title + " · " : "") + "Iris · Coding"; if (B().codingWindowSession) B().codingWindowSession(id).catch(() => {}); }
     const list = await B().codingMessages(st.project.path, id);
     (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
@@ -283,7 +283,8 @@
 
   async function send() {
     const text = ui.input.value.trim();
-    if ((!text && !files.length) || !st.project) return;
+    // la stessa sessione può essere aperta anche in una finestra: mentre lavora non parte un secondo messaggio
+    if ((!text && !files.length) || !st.project || st.busy) return;
     const model = ui.model.value; // scelto prima che la sessione esista: resta quello
     if (!st.session) { await newSession(); ui.model.value = model; ui.model.onchange(); }
     const att = files; files = []; renderFiles();
@@ -364,11 +365,6 @@
     ui.model.onchange = () => { if (!st.session) return; const m = sessModels(); m[st.session] = ui.model.value; localStorage.setItem(MODELS, JSON.stringify(m)); };
     comp.append(ui.mode, ui.attach, pick, ui.input, ui.model, ui.mic, ui.send, ui.stop);
 
-    // sessione staccata: al posto della chat un avviso con "Riattacca"
-    ui.det = el("div", "cod-detbox"); ui.det.hidden = true;
-    ui.det.append(icon("popout"), el("b", null, T("Sessione aperta in una finestra")), el("span", null, T("La trovi nella sua finestra. Riattaccala per vederla di nuovo qui.")));
-    const re = el("button", "btn sm ok", T("Riattacca")); re.onclick = () => B().codingReattach(st.session).catch(showErr);
-    ui.det.append(re); ui.comp = comp;
     if (layout === "window") {
       const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, ui.files, comp);
       const right = el("div", "cod-right");
@@ -388,7 +384,7 @@
       right.append(tabs, ui.diff, ui.preview);
       main.append(col, right);
     } else {
-      main.append(ui.banner, ui.det, ui.chat, ui.perm, ui.diff, ui.files, comp);
+      main.append(ui.banner, ui.chat, ui.perm, ui.diff, ui.files, comp);
     }
     root.append(side, main);
     renderMode();
@@ -504,11 +500,6 @@
   }
   function renderSessions() { renderProjects(); renderWinBar(); }
 
-  function renderDetached() {
-    if (!ui.det) return;
-    const d = !!(st.session && st.detached.has(st.session));
-    ui.det.hidden = !d; [ui.chat, ui.perm, ui.diff, ui.files, ui.comp].forEach((x) => x && x.classList.toggle("cod-hide", d));
-  }
   /* modello per sessione: ogni sessione ricorda l'ultimo scelto (lo ricorda l'app), le nuove partono dal predefinito */
   const MODELS = "iris-coding-models";
   const sessModels = () => JSON.parse(localStorage.getItem(MODELS) || "{}");
