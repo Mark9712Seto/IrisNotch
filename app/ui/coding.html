@@ -12,11 +12,13 @@
 <script src="icons.js"></script>
 <script src="mock.js"></script>
 <script src="backend.js"></script>
+<script src="tts.js"></script>
 <script src="coding.js"></script>
 <script>
   (async () => {
     const s = await Iris.backend.getSettings();
     if (Iris.i18n && Iris.i18n.setLang) Iris.i18n.setLang(s.language || Iris.i18n.guess());
+    if (Iris.tts) Iris.tts.setVolume(s.tts && s.tts.volume != null ? s.tts.volume : 1);
     const q = new URLSearchParams(location.search), project = q.get("project"), session = q.get("session");
     Iris.coding.mount(document.getElementById("cod"), { layout: "window", project, session });
     if (!Iris.isTauri) { // solo demo nel browser: torna all'isola

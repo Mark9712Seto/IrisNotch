@@ -198,8 +198,8 @@
     const p = ev.properties || {};
     switch (ev.type) {
       case "message.updated": addMsg(p.info); renderChat(); break;
-      case "message.part.updated": setPart(p.part); renderChat(); partActivity(p.part); break;
-      case "message.part.delta": appendDelta(p); renderChat(); if ((p.field || "text") === "text") activity("replying"); break;
+      case "message.part.updated": setPart(p.part); renderChat(); partActivity(p.part); speakPart(p.part, !!(p.part && p.part.time && p.part.time.end)); break;
+      case "message.part.delta": appendDelta(p); renderChat(); if ((p.field || "text") === "text") { activity("replying"); speakPart((st.msgs.get(p.messageID) || { parts: new Map() }).parts.get(p.partID)); } break;
       case "permission.asked":
         if (st.allowAll) { B().codingReply(dir, p.id, "once").catch(showErr); break; }
         st.permission = p; renderPermission(); attentionCb(true, p); break;
@@ -207,7 +207,7 @@
         if (st.permission && st.permission.id === (p.requestID || p.permissionID || p.id)) { st.permission = null; renderPermission(); attentionCb(false); }
         break;
       case "session.status": setBusy(!!(p.status && p.status.type === "busy")); break;
-      case "session.idle": setBusy(false); refreshDiff(); break;
+      case "session.idle": setBusy(false); refreshDiff(); endSpeech(); break;
       case "session.diff": st.diff = p.diff || st.diff; renderDiff(); break;
       case "session.error": showErr((p.error && (p.error.data && p.error.data.message || p.error.name)) || T("Errore")); setBusy(false); activity("error"); break;
     }
@@ -257,6 +257,27 @@
     else if (part.type === "tool") activity("thinking");
     else if (part.type === "reasoning") activity("thinking");
   }
+  /* risposte a voce: l'altoparlante accanto al microfono legge il testo dell'agente mentre arriva, come in Chat.
+     Se la sessione è aperta anche in una finestra legge solo la finestra, così non parlano in due. */
+  const VOICE = "iris-coding-voice";
+  let speech = null; // { part, sp, text }
+  const voiceOn = () => localStorage.getItem(VOICE) === "on";
+  function renderVoice() {
+    if (!ui.voice) return;
+    const on = voiceOn(); ui.voice.classList.toggle("on", on); ui.voice.textContent = ""; ui.voice.append(icon(on ? "vol" : "voloff"));
+    ui.voice.title = T(on ? "Risposte a voce: attive" : "Risposte a voce: spente");
+  }
+  function speakPart(part, final) {
+    if (speech && part && part.type !== "text") endSpeech(); // l'agente è passato a uno strumento: legge anche l'ultima frase
+    if (!voiceOn() || !Iris.tts || !settings || !part || part.type !== "text" || part.synthetic) return;
+    if (!opts0.session && st.detached.has(st.session)) return;
+    const m = st.msgs.get(part.messageID); if (!m || m.role === "user") return;
+    if (!speech || speech.part !== part.id) { if (!part.text || final) return; speech = { part: part.id, sp: Iris.tts.stream(settings.tts || {}, "cod-" + part.id) }; }
+    speech.text = part.text || "";
+    if (final) endSpeech(); else speech.sp.push(speech.text);
+  }
+  function endSpeech() { if (speech) { speech.sp.end(speech.text || ""); speech = null; } }
+
   function showErr(e) { st.error = { kind: "info", msg: String(e) }; renderBanner(); }
 
   /* ---------- azioni ---------- */
@@ -380,7 +401,9 @@
     ui.files = el("div", "cod-files"); ui.files.hidden = true;
     ui.model = el("select", "cod-model"); ui.model.title = T("Modello di questa sessione");
     ui.model.onchange = () => { if (!st.session) return; const m = sessModels(); m[st.session] = ui.model.value; localStorage.setItem(MODELS, JSON.stringify(m)); };
-    comp.append(ui.mode, ui.attach, pick, ui.input, ui.model, ui.mic, ui.send, ui.stop);
+    ui.voice = el("button", "ic cod-voice"); renderVoice();
+    ui.voice.onclick = () => { const on = !voiceOn(); localStorage.setItem(VOICE, on ? "on" : "off"); if (!on && speech) { Iris.tts.stop(); speech = null; } renderVoice(); };
+    comp.append(ui.mode, ui.attach, pick, ui.input, ui.model, ui.voice, ui.mic, ui.send, ui.stop);
 
     if (layout === "window") {
       const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, ui.files, comp);

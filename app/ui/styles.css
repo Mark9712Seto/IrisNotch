@@ -223,6 +223,7 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .composer .send.stop{background:#2a2e40;color:var(--fg)}
 .composer .mic.rec{background:#f43f5e;color:#fff;animation:rec 1.2s ease-in-out infinite}
 @keyframes rec{50%{box-shadow:0 0 0 6px rgba(244,63,94,.18)}}
+.cod-voice.on{color:var(--accent);background:rgba(124,196,255,.1)}
 .composer .tts.on{color:var(--accent);background:rgba(124,196,255,.1)}
 
 /* impostazioni */
