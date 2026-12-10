@@ -428,7 +428,9 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 .cod-patch .a{background:rgba(74,222,128,.08)}
 .cod-patch .r{background:rgba(251,113,133,.1)}
 .cod-patch .h{color:var(--muted)}
-.cod-mode{flex:none;align-self:center;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:5px 6px;font-size:12px;max-width:128px}
+.cod-mode{align-self:center;color:var(--muted)}
+.cod-mode i{width:17px;height:17px}
+.cod-mode.all{color:#fbbf24;background:rgba(251,191,36,.1)}
 .cod-comp .mic.on{color:var(--warn)}
 .cod-comp [hidden]{display:none}
 /* finestra Coding staccata */

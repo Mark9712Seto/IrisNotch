@@ -236,9 +236,9 @@
     ui.perm = el("div", "card approval cod-perm");
     ui.diff = el("div", "cod-diff");
     const comp = el("div", "composer cod-comp");
-    ui.mode = el("select", "cod-mode"); ui.mode.title = T("Permessi di questa sessione");
-    [["ask", T("Chiedi prima")], ["all", T("Consenti tutto")]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; ui.mode.append(o); });
-    ui.mode.onchange = () => { st.allowAll = ui.mode.value === "all"; if (st.allowAll && st.permission) answer("once"); };
+    // permessi della sessione: icona (scudo = chiedi prima, fulmine = consenti tutto), spiegazione al passaggio del mouse
+    ui.mode = el("button", "ic cod-mode");
+    ui.mode.onclick = () => { st.allowAll = !st.allowAll; renderMode(); if (st.allowAll && st.permission) answer("once"); };
     ui.input = el("textarea"); ui.input.rows = 1; ui.input.placeholder = T("Scrivi cosa deve fare nel progetto…");
     ui.input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
     ui.mic = el("button", "ic mic"); ui.mic.title = T("Premi e parla"); ui.mic.append(icon("mic"));
@@ -270,6 +270,7 @@
       main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
     }
     root.append(side, main);
+    renderMode();
     paint();
   }
 
@@ -307,7 +308,14 @@
   }
   const renderSessions = renderProjects;
 
-  function renderMode() { ui.mode.value = st.allowAll ? "all" : "ask"; }
+  function renderMode() {
+    const all = st.allowAll;
+    ui.mode.classList.toggle("all", all); ui.mode.textContent = ""; ui.mode.append(icon(all ? "bolt" : "shield"));
+    ui.mode.title = all
+      ? T("Consenti tutto: esegue i comandi senza chiederti, solo in questa sessione. Clic per tornare a Chiedi prima.")
+      : T("Chiedi prima: i comandi nel terminale aspettano il tuo OK. Clic per Consenti tutto (solo questa sessione).");
+    paint();
+  }
 
   function renderBanner() {
     const b = ui.banner; b.textContent = ""; b.className = "cod-banner";

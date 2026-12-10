@@ -388,7 +388,26 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 .cod-item small{display:block;color:var(--muted);font-size:11px}
 .cod-add{text-align:left;padding:7px 9px;border-radius:9px;color:var(--muted);border:1px dashed #262a3a;margin-top:4px}
 .cod-add:hover{color:var(--fg)}
-.cod-addrow{display:flex;gap:6px;margin-top:4px}
+.cod-addrow{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.cod-addline{display:flex;gap:6px}
+.cod-hint{font-size:11px;color:var(--muted);padding:0 4px;word-break:break-all;user-select:text}
+.cod-hint.err{color:var(--warn)}
+/* albero progetti → sessioni */
+.cod-proj{position:relative;display:flex}
+.cod-proj .cod-item{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding-right:28px}
+.cod-proj .cod-item>i{width:13px;height:13px;color:var(--muted);flex:none;transition:transform .2s var(--ease)}
+.cod-proj.open .cod-item>i{transform:rotate(90deg);color:var(--accent)}
+.cod-proj.open .cod-item{color:var(--fg)}
+.cod-pt{min-width:0;display:flex;flex-direction:column}
+.cod-pt b,.cod-pt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.cod-pt small{color:var(--muted);font-size:10.5px}
+.cod-x{position:absolute;right:4px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:var(--muted);opacity:0}
+.cod-x i{width:12px;height:12px}
+.cod-proj:hover .cod-x{opacity:1}.cod-x:hover{background:#23273a;color:#f87171}
+.cod-sess{display:flex;flex-direction:column;gap:2px;margin:1px 0 6px 14px;padding-left:8px;border-left:1px solid #1f2230}
+.cod-sess .cod-item{font-size:12.5px;padding:5px 8px}
+.cod-sess .cod-add{margin-top:2px;padding:5px 8px;font-size:12px}
+.cod-add:disabled{opacity:.4;cursor:default}
 .cod-addrow[hidden]{display:none}
 .cod-addrow input{flex:1;min-width:0;background:#0d0e14;border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:12px;user-select:text}
 .cod-addrow .btn{flex:none}
@@ -910,7 +929,7 @@ body.cod-win .cod{height:100vh}
     saveIsland: async () => {},
     // sezione Coding (finto OpenCode)
     codingStatus: async () => ({ installed: ocInstalled, version: ocInstalled ? "1.19.6" : null, wanted: "1.19.6" }),
-    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } ocInstalled = true; },
+    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } emit("opencode-install", { frac: null, msg: L("Estraggo OpenCode…", "Extracting OpenCode…") }); await sleep(300); ocInstalled = true; emit("opencode-install", { done: true, error: null }); },
     codingStart: async () => { codingCalls++; await sleep(300); },
     codingStop: async () => {},
     codingCheckFolder: async (path) => { codingCalls++; await sleep(120); return { ok: true, network: /^(\\\\|\/\/)/.test(path), git: true, error: null }; },
@@ -923,6 +942,8 @@ body.cod-win .cod{height:100vh}
     codingDiff: async (dir, id) => ocDiff[id] || [],
     codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },
     codingAddProject: async (name, path) => { if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); },
+    codingProjectsDir: async () => settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris",
+    codingNewProject: async (v) => { v = v.trim(); const full = /^([a-z]:[\\/]|\\\\|\/)/i.test(v); if (!full && /[\\/:*?"<>|]/.test(v)) throw L("Scrivi un nome oppure il percorso completo", "Type a name or a full path"); const path = full ? v : (settings.coding.projectsDir || "C:\\Users\\Marco\\Documents\\Progetti Iris") + "\\" + v; const name = path.split(/[\\/]/).filter(Boolean).pop(); if (!settings.coding.projects.some((p) => p.path === path)) settings.coding.projects.push({ name, path }); return { name, path }; },
     codingRemoveProject: async (path) => { settings.coding.projects = settings.coding.projects.filter((p) => p.path !== path); },
     codingTestLlama: async () => { await sleep(500); return { ok: true, models: ["brain", "worker"] }; },
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
@@ -1037,6 +1058,8 @@ body.cod-win .cod{height:100vh}
     codingTestLlama: (url) => invoke("coding_test_llama", { url }),
     codingAddProject: (name, path) => invoke("coding_add_project", { name, path }),
     codingRemoveProject: (path) => invoke("coding_remove_project", { path }),
+    codingNewProject: (input) => invoke("coding_new_project", { input }),
+    codingProjectsDir: () => invoke("coding_projects_dir"),
     onCodingOpenProject: on("coding-open-project"),
     onCodingEvent: on("coding-event"),
     openCodingWindow: (project) => invoke("open_coding_window", { project: project || null }),
@@ -1093,7 +1116,11 @@ body.cod-win .cod{height:100vh}
     root.classList.add("cod", "cod-" + layout);
     build();
     B().onCodingEvent(onEvent);
-    B().onOpencodeInstall((p) => { st.installing = p; renderBanner(); });
+    B().onOpencodeInstall((p) => {
+      if (!p.done) { st.installing = p; renderBanner(); return; }
+      st.installing = null; // fine scaricamento, anche se l'ha avviato un'altra vista (Impostazioni)
+      if (p.error) { st.error = { kind: "install", msg: String(p.error) }; renderBanner(); } else reload();
+    });
     if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
     await reload();
   }
@@ -1115,14 +1142,13 @@ body.cod-win .cod{height:100vh}
 
   async function install() {
     st.installing = { msg: T("Scarico OpenCode…"), frac: 0 }; renderBanner();
-    try { await B().codingInstall(); st.installing = null; await reload(); }
-    catch (e) { st.installing = null; st.error = { kind: "install", msg: String(e) }; renderBanner(); }
+    await B().codingInstall().catch(() => {}); // barra, errore e ripartenza li gestisce l'evento "done"
   }
 
   /* ---------- progetti e sessioni ---------- */
 
   async function openProject(p) {
-    st.project = p; st.session = null; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
+    st.project = p; st.session = null; st.sessions = []; clearChat(); renderProjects(); document.dispatchEvent(new Event("iris-coding-project"));
     st.folder = await B().codingCheckFolder(p.path);
     renderBanner();
     if (!st.folder.ok || !st.ready) return;
@@ -1134,14 +1160,28 @@ body.cod-win .cod{height:100vh}
     } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
   }
 
+  // nome → cartella nuova nella cartella dei progetti; percorso completo → quella cartella (creata se manca)
+  const isFull = (v) => /^([a-z]:[\\/]|\\\\|\/)/i.test(v);
+  let base = "";
+  function hint() {
+    const v = ui.addPath.value.trim(), sep = base.includes("/") && !base.includes("\\") ? "/" : "\\";
+    ui.addHint.textContent = !v ? T("Nuove cartelle in: {d}", { d: base }) : isFull(v) ? T("Usa la cartella: {d}", { d: v }) : T("Crea la cartella: {d}", { d: base.replace(/[\\/]+$/, "") + sep + v });
+  }
   async function addProject() {
-    const path = (ui.addPath.value || "").trim();
-    if (!path) return;
-    const name = path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-    await B().codingAddProject(name, path);
+    const v = (ui.addPath.value || "").trim();
+    if (!v) return;
+    try {
+      const p = await B().codingNewProject(v);
+      settings = await B().getSettings();
+      ui.addPath.value = ""; ui.addRow.hidden = true;
+      await openProject(p);
+    } catch (e) { ui.addHint.textContent = String(e); ui.addHint.classList.add("err"); }
+  }
+  async function removeProject(p) {
+    await B().codingRemoveProject(p.path);
     settings = await B().getSettings();
-    ui.addPath.value = ""; ui.addRow.hidden = true;
-    await openProject({ name, path });
+    if (st.project && st.project.path === p.path) { st.project = null; st.session = null; st.sessions = []; st.folder = null; clearChat(); renderBanner(); }
+    renderProjects();
   }
 
   async function openSession(id) {
@@ -1248,16 +1288,20 @@ body.cod-win .cod{height:100vh}
     const side = el("div", "cod-side");
     side.append(el("div", "cod-lbl", T("Progetti")));
     ui.projects = el("div", "cod-list"); side.append(ui.projects);
-    const add = el("button", "cod-add", "+ " + T("Aggiungi cartella"));
+    const add = el("button", "cod-add", "+ " + T("Nuovo progetto"));
     ui.addRow = el("div", "cod-addrow"); ui.addRow.hidden = true;
-    ui.addPath = el("input"); ui.addPath.placeholder = T("Incolla il percorso, es. D:\\Progetti\\app");
-    const ok = el("button", "btn sm ok", T("Aggiungi"));
-    ui.addRow.append(ui.addPath, ok);
-    add.onclick = () => { ui.addRow.hidden = !ui.addRow.hidden; ui.addPath.focus(); };
-    ok.onclick = addProject; ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); };
-    side.append(add, ui.addRow, el("div", "cod-lbl", T("Sessioni")));
-    ui.sessions = el("div", "cod-list"); side.append(ui.sessions);
-    const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; side.append(ns);
+    ui.addPath = el("input"); ui.addPath.placeholder = T("Nome, oppure percorso di una cartella");
+    const ok = el("button", "btn sm ok", T("Crea"));
+    ui.addHint = el("div", "cod-hint");
+    const line = el("div", "cod-addline"); line.append(ui.addPath, ok);
+    ui.addRow.append(line, ui.addHint);
+    add.onclick = async () => {
+      ui.addRow.hidden = !ui.addRow.hidden; if (ui.addRow.hidden) return;
+      base = await B().codingProjectsDir().catch(() => ""); ui.addHint.classList.remove("err"); hint(); ui.addPath.focus();
+    };
+    ok.onclick = addProject; ui.addPath.oninput = () => { ui.addHint.classList.remove("err"); hint(); };
+    ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); if (e.key === "Escape") ui.addRow.hidden = true; };
+    side.append(add, ui.addRow);
 
     const main = el("div", "cod-main");
     ui.banner = el("div", "cod-banner"); ui.banner.hidden = true;
@@ -1308,17 +1352,33 @@ body.cod-win .cod{height:100vh}
     b.onclick = onclick; return b;
   }
 
+  // albero: ogni progetto con sotto le sue sessioni (solo quello aperto è espanso)
   function renderProjects() {
     if (!ui.projects) return;
     ui.projects.textContent = "";
-    ((settings && settings.coding && settings.coding.projects) || []).forEach((p) => ui.projects.append(item(p.name, null, st.project && st.project.path === p.path, () => openProject(p))));
+    const list = (settings && settings.coding && settings.coding.projects) || [];
+    if (!list.length) ui.projects.append(el("div", "cod-empty", T("Ancora nessun progetto.")));
+    list.forEach((p) => {
+      const open = !!(st.project && st.project.path === p.path);
+      const row = el("div", "cod-proj" + (open ? " open" : ""));
+      const b = el("button", "cod-item" + (open && !st.session ? " on" : ""));
+      b.title = p.path;
+      const txt = el("span", "cod-pt"); txt.append(el("b", null, p.name), el("small", null, p.path));
+      b.append(icon("right"), txt);
+      b.onclick = () => (open ? null : openProject(p));
+      const del = el("button", "cod-x"); del.title = T("Togli dall'elenco (la cartella resta sul disco)"); del.append(icon("x"));
+      del.onclick = (e) => { e.stopPropagation(); removeProject(p); };
+      row.append(b, del); ui.projects.append(row);
+      if (!open) return;
+      const sub = el("div", "cod-sess");
+      st.sessions.forEach((s) => sub.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
+      if (!st.sessions.length && st.folder && st.folder.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
+      const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = newSession; ns.disabled = !(st.folder && st.folder.ok && st.ready);
+      sub.append(ns); ui.projects.append(sub);
+    });
+    paint();
   }
-
-  function renderSessions() {
-    ui.sessions.textContent = "";
-    if (!st.sessions.length) ui.sessions.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
-    st.sessions.forEach((s) => ui.sessions.append(item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id))));
-  }
+  const renderSessions = renderProjects;
 
   function renderMode() { ui.mode.value = st.allowAll ? "all" : "ask"; }
 
