@@ -264,7 +264,7 @@
     saveIsland: async () => {},
     // sezione Coding (finto OpenCode)
     codingStatus: async () => ({ installed: ocInstalled, version: ocInstalled ? "1.19.6" : null, wanted: "1.19.6" }),
-    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } ocInstalled = true; },
+    codingInstall: async () => { for (let i = 1; i <= 10; i++) { emit("opencode-install", { frac: i / 10, msg: L("Scarico OpenCode… ", "Downloading OpenCode… ") + i * 8 + " MB" }); await sleep(150); } emit("opencode-install", { frac: null, msg: L("Estraggo OpenCode…", "Extracting OpenCode…") }); await sleep(300); ocInstalled = true; emit("opencode-install", { done: true, error: null }); },
     codingStart: async () => { codingCalls++; await sleep(300); },
     codingStop: async () => {},
     codingCheckFolder: async (path) => { codingCalls++; await sleep(120); return { ok: true, network: /^(\\\\|\/\/)/.test(path), git: true, error: null }; },

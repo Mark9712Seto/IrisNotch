@@ -70,10 +70,14 @@ pub fn opencode_status(app: AppHandle) -> Value {
 
 #[tauri::command]
 pub async fn opencode_install(app: AppHandle) -> Result<(), String> {
+    // su Windows l'exe in uso non si sovrascrive: prima si ferma il server (le viste lo riavviano dopo)
+    coding_stop(app.clone()).await;
     let r = crate::opencode::install(&app).await;
     if let Err(e) = &r {
         crate::log::write(&app, "errore", &format!("installazione OpenCode: {e}"));
     }
+    // fine, riuscita o no: tutte le viste tolgono la barra (anche quelle che non hanno avviato lo scaricamento)
+    let _ = app.emit("opencode-install", json!({ "done": true, "error": r.as_ref().err() }));
     r
 }
 

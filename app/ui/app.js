@@ -1386,11 +1386,10 @@
       const dl = $("cModels"); dl.textContent = ""; r.models.forEach((m) => { const o = document.createElement("option"); o.value = m; dl.append(o); });
     } catch (e) { $("cTestRes").textContent = String(e); }
   };
-  B.onOpencodeInstall((p) => { $("cOcBar").classList.add("show"); $("cOcState").textContent = p.msg || ""; if (p.frac != null) $("cOcProg").style.width = Math.round(p.frac * 100) + "%"; });
+  B.onOpencodeInstall((p) => { if (p.done) { $("cOcBar").classList.remove("show"); $("cOcInstall").disabled = false; return ocState().then(() => p.error && ($("cOcState").textContent = String(p.error))); } $("cOcBar").classList.add("show"); $("cOcState").textContent = p.msg || ""; if (p.frac != null) $("cOcProg").style.width = Math.round(p.frac * 100) + "%"; });
   $("cOcInstall").onclick = async () => {
     $("cOcInstall").disabled = true;
-    try { await B.codingInstall(); } catch (e) { $("cOcState").textContent = String(e); }
-    $("cOcInstall").disabled = false; $("cOcBar").classList.remove("show"); ocState();
+    await B.codingInstall().catch(() => {}); // fine e errori arrivano con l'evento "done"
   };
   $("sExport").onclick = async () => {
     try { const r = await B.configExport($("sExpKeys").checked, $("sExpProj").checked); $("sCfgRes").textContent = T("Salvato in {p}", { p: r.path }); }

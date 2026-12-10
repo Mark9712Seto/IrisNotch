@@ -43,7 +43,11 @@
     root.classList.add("cod", "cod-" + layout);
     build();
     B().onCodingEvent(onEvent);
-    B().onOpencodeInstall((p) => { st.installing = p; renderBanner(); });
+    B().onOpencodeInstall((p) => {
+      if (!p.done) { st.installing = p; renderBanner(); return; }
+      st.installing = null; // fine scaricamento, anche se l'ha avviato un'altra vista (Impostazioni)
+      if (p.error) { st.error = { kind: "install", msg: String(p.error) }; renderBanner(); } else reload();
+    });
     if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
     await reload();
   }
@@ -65,8 +69,7 @@
 
   async function install() {
     st.installing = { msg: T("Scarico OpenCode…"), frac: 0 }; renderBanner();
-    try { await B().codingInstall(); st.installing = null; await reload(); }
-    catch (e) { st.installing = null; st.error = { kind: "install", msg: String(e) }; renderBanner(); }
+    await B().codingInstall().catch(() => {}); // barra, errore e ripartenza li gestisce l'evento "done"
   }
 
   /* ---------- progetti e sessioni ---------- */
