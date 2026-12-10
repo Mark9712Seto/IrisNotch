@@ -4,7 +4,7 @@
   const Iris = (window.Iris = window.Iris || {});
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const now = () => Date.now() / 1000;
-  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [] };
+  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [], "coding-detached": [] };
   const emit = (name, p) => listeners[name].forEach((cb) => cb(p));
   // lingua della demo: ?lang=en|it nell'indirizzo, poi l'ultima scelta, poi quella del browser
   const LANG = (() => {
@@ -286,6 +286,9 @@
     onCodingEvent: (cb) => listeners["coding-event"].push(cb),
     onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
     // nella demo la "finestra" è una pagina a parte (window.open spesso è bloccato): si torna indietro col pulsante in alto
+    codingDetached: async () => [],
+    codingReattach: async (session) => emit("coding-detached", { session, on: false }),
+    onCodingDetached: (cb) => listeners["coding-detached"].push(cb),
     openCodingWindow: async (project, session) => { location.assign("coding.html?" + new URLSearchParams({ project: project || "", session: session || "" })); },
     configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),
     configPreview: async (text) => { const f = JSON.parse(text); if (f.version !== 1 || f.app !== "iris-notch") throw new Error(L("File non valido", "Invalid file")); return { hermesUrl: f.settings.hermesUrl, llamaUrl: f.settings.coding && f.settings.coding.llamaUrl, keys: Object.keys(f.secrets || {}).length, projects: f.projects || [] }; },

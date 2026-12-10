@@ -85,6 +85,11 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 .ic[hidden]{display:none}
 /* finestra di una sola sessione: niente elenco dei progetti */
 .cod-single .cod-side{display:none}
+.cod-hide{display:none!important}
+.cod-detbox{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;color:var(--muted);padding:20px}
+.cod-detbox[hidden]{display:none}
+.cod-detbox i{width:28px;height:28px;color:var(--accent)}.cod-detbox b{color:var(--fg)}
+.cod-det{width:12px;height:12px;color:var(--accent);margin-right:5px;vertical-align:-1px;display:inline-block}.cod-det svg{width:100%;height:100%;display:block}
 .ic.on{color:var(--accent)}
 
 .body{position:absolute;top:52px;left:0;right:0;bottom:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .2s}

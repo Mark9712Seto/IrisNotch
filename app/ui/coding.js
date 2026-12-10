@@ -34,6 +34,7 @@
     open: new Set(), // progetti espansi nell'elenco: ognuno si apre e chiude da solo
     sessBy: new Map(), // cartella -> sessioni, per i progetti espansi
     folderBy: new Map(), // cartella -> esito del controllo cartella
+    detached: new Set(), // sessioni aperte in una finestra staccata (nell'isola al loro posto c'è "Riattacca")
   };
   const ui = {};
 
@@ -47,6 +48,10 @@
     if (opts0.session) root.classList.add("cod-single"); // finestra staccata: solo quella sessione
     build();
     B().onCodingEvent(onEvent);
+    if (!opts0.session && B().onCodingDetached) {
+      B().onCodingDetached(({ session, on }) => { on ? st.detached.add(session) : st.detached.delete(session); renderSessions(); renderDetached(); });
+      B().codingDetached().then((l) => { (l || []).forEach((x) => st.detached.add(x)); renderSessions(); renderDetached(); }).catch(() => {});
+    }
     B().onOpencodeInstall((p) => {
       if (!p.done) { st.installing = p; renderBanner(); return; }
       st.installing = null; // fine scaricamento, anche se l'ha avviato un'altra vista (Impostazioni)
@@ -139,7 +144,7 @@
 
   async function openSession(id, p) {
     if (p) selectProject(p);
-    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode();
+    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode(); renderDetached();
     if (opts0.session) { const s = st.sessions.find((x) => x.id === id); document.title = (s && s.title ? s.title + " · " : "") + "Iris · Coding"; }
     const list = await B().codingMessages(st.project.path, id);
     (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
@@ -320,6 +325,11 @@
     ui.stop.onclick = () => B().codingAbort(st.project.path, st.session).catch(showErr);
     comp.append(ui.mode, ui.input, ui.mic, ui.send, ui.stop);
 
+    // sessione staccata: al posto della chat un avviso con "Riattacca"
+    ui.det = el("div", "cod-detbox"); ui.det.hidden = true;
+    ui.det.append(icon("popout"), el("b", null, T("Sessione aperta in una finestra")), el("span", null, T("La trovi nella sua finestra. Riattaccala per vederla di nuovo qui.")));
+    const re = el("button", "btn sm ok", T("Riattacca")); re.onclick = () => B().codingReattach(st.session).catch(showErr);
+    ui.det.append(re); ui.comp = comp;
     if (layout === "window") {
       const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
       const right = el("div", "cod-right");
@@ -339,7 +349,7 @@
       right.append(tabs, ui.diff, ui.preview);
       main.append(col, right);
     } else {
-      main.append(ui.banner, ui.chat, ui.perm, ui.diff, comp);
+      main.append(ui.banner, ui.det, ui.chat, ui.perm, ui.diff, comp);
     }
     root.append(side, main);
     renderMode();
@@ -388,6 +398,7 @@
     const row = el("div", "cod-srow");
     const b = item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id, p));
     const pinned = pins().has(s.id);
+    if (st.detached.has(s.id)) { const d = icon("popout"); d.className = "cod-det"; d.title = T("Aperta in una finestra"); b.prepend(d); }
     if (pinned) row.classList.add("pinned");
     const pin = el("button", "cod-x pin" + (pinned ? " on" : "")); pin.title = pinned ? T("Togli dalle fissate") : T("Fissa in alto"); pin.append(icon("pin"));
     pin.onclick = (e) => { e.stopPropagation(); togglePin(s); };
@@ -428,6 +439,11 @@
   }
   const renderSessions = renderProjects;
 
+  function renderDetached() {
+    if (!ui.det) return;
+    const d = !!(st.session && st.detached.has(st.session));
+    ui.det.hidden = !d; [ui.chat, ui.perm, ui.diff, ui.comp].forEach((x) => x && x.classList.toggle("cod-hide", d));
+  }
   function renderMode() {
     const all = st.allowAll;
     ui.mode.classList.toggle("all", all); ui.mode.textContent = ""; ui.mode.append(icon(all ? "bolt" : "shield"));

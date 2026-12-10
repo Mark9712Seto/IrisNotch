@@ -450,7 +450,7 @@ pub async fn coding_test_llama(url: String) -> Result<Value, String> {
     Ok(json!({ "ok": true, "models": models }))
 }
 
-/// la finestra Coding completa: una sola, la porta davanti se c'è già
+/// una sessione staccata in una finestra sua (una per sessione); se c'è già la porta davanti
 #[tauri::command]
 pub async fn open_coding_window(app: AppHandle, project: Option<String>, session: Option<String>) -> Result<(), String> {
     // una finestra per sessione: se è già aperta si porta davanti
@@ -474,12 +474,33 @@ pub async fn open_coding_window(app: AppHandle, project: Option<String>, session
     if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
         b = b.additional_browser_args(&args);
     }
-    b.title("Iris · Coding")
-        .inner_size(900.0, 680.0)
-        .min_inner_size(560.0, 420.0)
-        .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    let w = b.title("Iris · Coding").inner_size(900.0, 680.0).min_inner_size(560.0, 420.0).build().map_err(|e| e.to_string())?;
+    // l'isola mostra "Sessione in finestra" finché la finestra è aperta; chiusa, la sessione torna nell'isola
+    if session.is_some() {
+        let id = label["coding-".len()..].to_string();
+        let _ = app.emit("coding-detached", json!({ "session": id, "on": true }));
+        let h = app.clone();
+        w.on_window_event(move |ev| {
+            if let tauri::WindowEvent::Destroyed = ev {
+                let _ = h.emit("coding-detached", json!({ "session": id, "on": false }));
+            }
+        });
+    }
+    Ok(())
+}
+
+/// sessioni aperte ora in una finestra staccata
+#[tauri::command]
+pub fn coding_detached(app: AppHandle) -> Vec<String> {
+    app.webview_windows().keys().filter_map(|l| l.strip_prefix("coding-").map(String::from)).collect()
+}
+
+/// riattacca: chiude la finestra della sessione (l'evento "Destroyed" avvisa l'isola)
+#[tauri::command]
+pub fn coding_reattach(app: AppHandle, session: String) {
+    if let Some(w) = app.get_webview_window(&window_label(Some(&session))) {
+        let _ = w.close();
+    }
 }
 
 /// etichetta della finestra: "coding-" e l'id della sessione con solo lettere, cifre, - e _ (le etichette di Tauri non ammettono altro)
