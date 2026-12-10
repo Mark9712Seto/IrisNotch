@@ -19,6 +19,8 @@
 - **Attachments:** attach images, code and Markdown files to a coding message (paperclip, Ctrl+V or drag and drop).
 - **Sessions:** pin them at the top; the + for a new project is next to "Projects"; removing a project asks for confirmation. The mic works with clicks like in Chat: click to record, click to transcribe, Esc cancels.
 - No browser menu on right-click (it stays in text fields for copy and paste). The eyes stay centred while the island opens.
+- **Quick search in session windows:** at the top you see "project / session"; Ctrl+K or a click on the search bar finds sessions of every project, and if nothing matches, Enter creates a new session with what you typed. Click the project name to switch project; double-click the session name (or F2) to rename it. The + next to it makes a new session.
+- **Chat bar:** Settings now has its own icon (the ⋯ menu is gone) and the + for a new chat is on the left. New sessions show up right away both in the window and in the notch. In the window the Files / Preview column can be hidden, and Preview explains what it needs (a dev server running, e.g. `npm run dev`).
 
 ## v0.2.3 — 2026-12-09
 
@@ -76,6 +78,8 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 - **Allegati:** immagini, codice e file Markdown si allegano al messaggio del Coding (graffetta, Ctrl+V o trascinandoli).
 - **Sessioni:** si fissano in alto; il + per un nuovo progetto sta accanto a "Progetti"; togliere un progetto chiede conferma. Il microfono va a clic come in Chat: clic registra, clic trascrive, Esc annulla.
 - Niente menu del browser col tasto destro (resta nei campi di testo per copia e incolla). Gli occhi restano al centro mentre l'isola si apre.
+- **Ricerca rapida nelle finestre di sessione:** in alto c'è "progetto / sessione"; Ctrl+K o un clic sulla barra di ricerca trova le sessioni di tutti i progetti, e se non c'è niente Invio crea una sessione nuova con quello che hai scritto. Clic sul nome del progetto per cambiare progetto; doppio clic sul nome della sessione (o F2) per rinominarla. Il + accanto crea una sessione nuova.
+- **Barra della Chat:** le Impostazioni hanno la loro icona (via il menu ⋯) e il + per una nuova chat sta a sinistra. Le sessioni nuove compaiono subito sia nella finestra sia nel notch. Nella finestra la colonna File / Anteprima si può nascondere, e l'Anteprima spiega cosa le serve (un server di sviluppo acceso, es. `npm run dev`).
 ### v0.2.3 — 09/12/2026
 
 - **Correzione: Iris non partiva sui PC senza driver video** (per esempio le macchine virtuali): Windows diceva `vulkan-1.dll was not found`. Ora l'installer mette il loader Vulkan accanto al programma; senza driver della scheda video, la trascrizione vocale locale usa la CPU.
