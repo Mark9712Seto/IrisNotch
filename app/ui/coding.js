@@ -157,7 +157,9 @@
     if (!st.project) return;
     const s = await B().codingCreate(st.project.path, T("Nuova sessione"));
     if (!st.sessBy.has(st.project.path)) st.sessBy.set(st.project.path, st.sessions);
-    st.sessions = st.sessBy.get(st.project.path); st.sessions.unshift(s); await openSession(s.id);
+    st.sessions = st.sessBy.get(st.project.path);
+    if (!st.sessions.some((x) => x.id === s.id)) st.sessions.unshift(s); // l'evento session.created può arrivare prima
+    await openSession(s.id);
   }
 
   async function renameSession(p, s, title) {
@@ -178,6 +180,11 @@
   function onEvent({ dir, event: ev }) {
     const sid = sessionOf(ev);
     // nomi e sessioni cambiati (anche dall'altra vista o da OpenCode): l'elenco segue
+    if (ev.type === "session.created") {
+      // creata nell'altra vista (isola o finestra): compare anche qui, una volta sola
+      const info = (ev.properties || {}).info || {}, list = st.sessBy.get(dir);
+      if (list && info.id && !info.parentID && !list.some((x) => x.id === info.id)) { list.unshift(info); renderSessions(); }
+    }
     if (ev.type === "session.updated" || ev.type === "session.deleted") {
       const info = (ev.properties || {}).info || {}, list = st.sessBy.get(dir);
       const i = list ? list.findIndex((x) => x.id === info.id) : -1;
@@ -375,10 +382,12 @@
       const bar = el("div", "cod-prevbar");
       ui.prevUrl = el("input"); ui.prevUrl.placeholder = "http://localhost:5173";
       const go = el("button", "btn sm", T("Apri")); const rl = el("button", "ic"); rl.title = T("Ricarica"); rl.append(icon("redo"));
+      ui.prevHint = el("div", "cod-empty", T("Anteprima di un'app web del progetto: quando l'agente avvia il server di sviluppo (es. npm run dev) l'indirizzo compare qui da solo. Pagina bianca = a quell'indirizzo non risponde niente."));
       ui.frame = el("iframe"); ui.frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin allow-popups"); ui.frame.title = T("Anteprima");
-      const load = () => { const u = ui.prevUrl.value.trim(); if (/^https?:\/\//i.test(u)) ui.frame.src = u; else showErr(T("L'anteprima apre solo indirizzi http:// o https://")); };
+      ui.frame.hidden = true;
+      const load = () => { const u = ui.prevUrl.value.trim(); if (/^https?:\/\//i.test(u)) { ui.frame.src = u; ui.frame.hidden = false; ui.prevHint.hidden = true; } else showErr(T("L'anteprima apre solo indirizzi http:// o https://")); };
       go.onclick = load; ui.prevUrl.onkeydown = (e) => { if (e.key === "Enter") load(); }; rl.onclick = () => { if (ui.frame.src) ui.frame.src = ui.frame.src; };
-      bar.append(ui.prevUrl, go, rl); ui.preview.append(bar, ui.frame);
+      bar.append(ui.prevUrl, go, rl); ui.preview.append(bar, ui.prevHint, ui.frame);
       const show = (prev) => { tFiles.classList.toggle("on", !prev); tPrev.classList.toggle("on", prev); ui.diff.hidden = prev; ui.preview.hidden = !prev; };
       tFiles.onclick = () => show(false); tPrev.onclick = () => show(true);
       right.append(tabs, ui.diff, ui.preview);
@@ -472,31 +481,103 @@
     });
     paint();
   }
-  /* finestra staccata: barra in alto con progetto e sessione (si cambiano senza tornare all'isola) e i bottoni della finestra */
+  /* finestra staccata: in alto "progetto / sessione" (doppio clic o F2 rinomina), al centro la ricerca rapida (Ctrl+K) e i bottoni della finestra */
   function buildWinBar() {
     const bar = el("div", "cwin-bar"); bar.setAttribute("data-tauri-drag-region", "");
-    ui.wProj = el("select", "cod-model cwin-sel"); ui.wProj.title = T("Progetto");
-    ui.wSess = el("select", "cod-model cwin-sel"); ui.wSess.title = T("Sessione");
-    ui.wProj.onchange = () => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === ui.wProj.value); if (p) openProject(p); };
-    ui.wSess.onchange = () => { if (ui.wSess.value === "__new") newSession(); else openSession(ui.wSess.value); };
-    const sp = el("div", "cwin-fill"); sp.setAttribute("data-tauri-drag-region", "");
-    bar.append(icon("code"), ui.wProj, ui.wSess, sp);
+    const crumb = el("div", "cwin-crumb");
+    ui.wProj = el("span", "cwin-proj"); ui.wProj.title = T("Cambia progetto"); ui.wProj.onclick = () => openPalette(true); ui.wSess = el("b", "cwin-sess");
+    ui.wSess.title = T("Doppio clic per rinominare (F2)"); ui.wSess.ondblclick = renameOpen;
+    crumb.append(ui.wProj, ui.wSess);
+    const mid = el("div", "cwin-fill"); mid.setAttribute("data-tauri-drag-region", "");
+    const find = el("button", "cwin-find"); find.title = T("Vai a una sessione (Ctrl+K)");
+    find.append(icon("search"), el("span", null, T("Vai a una sessione…")), el("kbd", null, "Ctrl K")); find.onclick = () => openPalette();
+    mid.append(find);
+    const add = el("button", "ic cwin-b"); add.title = T("Nuova sessione"); add.append(icon("plus")); add.onclick = () => newSession();
+    // colonna File/Anteprima: si nasconde e si riapre, e la finestra se lo ricorda
+    const side = el("button", "ic cwin-b"); side.title = T("Mostra o nascondi File e Anteprima"); side.append(icon("panel"));
+    const SIDE = "iris-coding-side";
+    const applySide = () => { const off = localStorage.getItem(SIDE) === "off"; root.classList.toggle("cod-noright", off); side.classList.toggle("on", !off); };
+    side.onclick = () => { localStorage.setItem(SIDE, localStorage.getItem(SIDE) === "off" ? "on" : "off"); applySide(); };
+    bar.append(icon("code"), crumb, mid, add, side);
+    setTimeout(applySide);
     const win = window.__TAURI__ && window.__TAURI__.window.getCurrentWindow();
     [["min", T("Riduci a icona"), () => win.minimize()], ["max", T("Ingrandisci"), () => win.toggleMaximize()], ["x", T("Chiudi (torna nell'isola)"), () => win.close()]].forEach(([i, t, f]) => {
       const b = el("button", "ic cwin-b" + (i === "x" ? " close" : "")); b.title = t; b.append(icon(i)); b.onclick = () => win ? f() : history.back(); bar.append(b);
     });
     root.parentNode.insertBefore(bar, root);
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
+      else if (e.key === "F2" && !ui.pal) { e.preventDefault(); renameOpen(); }
+    });
     if (Iris.paintIcons) Iris.paintIcons(bar);
   }
   function renderWinBar() {
     if (!ui.wProj) return;
-    const opt = (sel, v, t) => { const o = el("option", null, t); o.value = v; sel.append(o); };
-    ui.wProj.textContent = ""; ((settings && settings.coding.projects) || []).forEach((p) => opt(ui.wProj, p.path, p.name));
-    ui.wProj.value = st.project ? st.project.path : "";
-    ui.wSess.textContent = ""; const pp = pins();
-    [...st.sessions.filter((s) => pp.has(s.id)), ...st.sessions.filter((s) => !pp.has(s.id))].forEach((s) => opt(ui.wSess, s.id, (pp.has(s.id) ? "📌 " : "") + (s.title || T("Senza titolo"))));
-    opt(ui.wSess, "__new", "+ " + T("Nuova sessione"));
-    ui.wSess.value = st.session || "__new";
+    const s = st.sessions.find((x) => x.id === st.session);
+    ui.wProj.textContent = st.project ? st.project.name + " /" : "";
+    ui.wSess.textContent = s ? s.title || T("Senza titolo") : T("Nessuna sessione");
+  }
+  function renameOpen() {
+    const s = st.sessions.find((x) => x.id === st.session);
+    if (s && st.project && ui.wSess) { const p = st.project; editTitle(ui.wSess, s, (v) => renameSession(p, s, v)); }
+  }
+
+  /* ricerca rapida: sessioni di tutti i progetti, progetti e azioni; frecce + Invio, Esc chiude */
+  function openPalette(projFirst) {
+    if (ui.pal) return ui.pal.input.focus();
+    const projects = (settings && settings.coding.projects) || [];
+    const ov = el("div", "cpal-ov"), box = el("div", "cpal"), head = el("div", "cpal-in");
+    const input = el("input"); input.placeholder = T("Cerca una sessione o un progetto…"); input.spellcheck = false;
+    head.append(icon("search"), input);
+    const list = el("div", "cpal-list"); box.append(head, list); ov.append(box); document.body.append(ov);
+    if (Iris.paintIcons) Iris.paintIcons(head);
+    let items = [], sel = 0;
+    const close = () => { ov.remove(); ui.pal = null; };
+    const has = (t, q) => (t || "").toLowerCase().includes(q);
+    function render() {
+      const q = input.value.trim().toLowerCase(), pp = pins(), cur = st.project && st.project.path;
+      items = []; list.textContent = "";
+      const sess = [];
+      projects.forEach((p) => (st.sessBy.get(p.path) || []).forEach((x) => { if (!q || has(x.title, q) || has(p.name, q)) sess.push({ p, x }); }));
+      // prima i fissati, poi il progetto aperto, poi gli altri
+      const rank = (o) => (pp.has(o.x.id) ? 0 : 2) + (o.p.path === cur ? 0 : 1);
+      sess.sort((a, b) => rank(a) - rank(b));
+      const group = (t) => list.append(el("div", "cpal-g", t));
+      const row = (label, meta, run) => {
+        const r = el("div", "cpal-r"); r.append(el("span", "cpal-t", label)); if (meta) r.append(el("span", "cpal-m", meta));
+        const i = items.length; items.push({ r, run }); r.onmousemove = () => { if (sel !== i) { sel = i; mark(); } }; r.onclick = () => { close(); run(); };
+        list.append(r);
+      };
+      const showSess = () => { if (sess.length) group(T("Sessioni")); sess.slice(0, 40).forEach(({ p, x }) => row((pp.has(x.id) ? "📌 " : "") + (x.title || T("Senza titolo")), p.name, () => (p.path === cur ? openSession(x.id) : openProject(p, x.id)))); };
+      // progetti: tutti se aperta dal nome del progetto o a ricerca vuota, sennò quelli che corrispondono
+      const prj = projects.filter((p) => !q || has(p.name, q) || has(p.path, q));
+      const showPrj = () => { if (prj.length) group(T("Progetti")); prj.forEach((p) => row(p.name, p.path === cur ? T("aperto") : p.path, () => (p.path === cur ? null : openProject(p)))); };
+      if (projFirst) { showPrj(); showSess(); } else { showSess(); showPrj(); }
+      if (st.project) {
+        group(T("Azioni"));
+        const raw = input.value.trim(), p = st.project;
+        row(raw ? T("+ Nuova sessione «{t}» in {p}", { t: raw, p: p.name }) : T("+ Nuova sessione in {p}", { p: p.name }), null, async () => {
+          await newSession(); const s = st.sessions.find((x) => x.id === st.session); if (raw && s) renameSession(p, s, raw);
+        });
+        if (st.session) row(T("Rinomina la sessione aperta"), "F2", renameOpen);
+      }
+      if (!items.length) list.append(el("div", "cpal-none", T("Nessun risultato")));
+      sel = Math.min(sel, Math.max(items.length - 1, 0)); mark();
+    }
+    function mark() { items.forEach((o, i) => o.r.classList.toggle("on", i === sel)); const o = items[sel]; if (o) o.r.scrollIntoView({ block: "nearest" }); }
+    input.oninput = () => { sel = 0; render(); };
+    input.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (items.length) { sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; mark(); } }
+      else if (e.key === "Enter") { e.preventDefault(); const o = items[sel]; if (o) { close(); o.run(); } }
+      else if (e.key === "Escape") close();
+    };
+    ov.onmousedown = (e) => { if (e.target === ov) close(); };
+    ui.pal = { input };
+    render(); input.focus();
+    // sessioni dei progetti non ancora caricati: arrivano in sottofondo e la lista si aggiorna
+    const missing = projects.filter((p) => !st.sessBy.has(p.path));
+    if (missing.length && st.ready) Promise.allSettled(missing.map(loadSessions)).then(() => { if (ui.pal) render(); });
   }
   function renderSessions() { renderProjects(); renderWinBar(); }
 
