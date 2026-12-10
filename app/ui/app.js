@@ -1465,7 +1465,8 @@
   $("optBtn").onclick = (e) => { e.stopPropagation(); $("optMenu").classList.toggle("show"); };
   $("optMenu").addEventListener("click", () => $("optMenu").classList.remove("show"));
   document.addEventListener("pointerdown", (e) => { if (!$("optMenu").contains(e.target) && e.target !== $("optBtn") && !$("optBtn").contains(e.target)) $("optMenu").classList.remove("show"); });
-  $("popBtn").onclick = () => B.openCodingWindow(Iris.coding.current()).catch((e) => B.log("errore", e));
+  // stacca solo la sessione aperta in una finestra sua (una finestra per sessione)
+  $("popBtn").onclick = () => { const s = Iris.coding.session(); if (s) B.openCodingWindow(Iris.coding.current(), s).catch((e) => B.log("errore", e)); };
   /* permesso chiesto dall'agente Coding: a isola chiusa si chiede nella tacca allungata (Sì / No), come in Chat;
      a isola aperta, o se lo chiede un altro progetto, si apre il Coding con la scheda completa */
   Iris.coding.onAttention((on, p) => {

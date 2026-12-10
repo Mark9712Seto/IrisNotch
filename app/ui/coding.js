@@ -44,6 +44,7 @@
     opts0 = opts || {};
     root = r; layout = (opts && opts.layout) || "compact";
     root.classList.add("cod", "cod-" + layout);
+    if (opts0.session) root.classList.add("cod-single"); // finestra staccata: solo quella sessione
     build();
     B().onCodingEvent(onEvent);
     B().onOpencodeInstall((p) => {
@@ -51,7 +52,6 @@
       st.installing = null; // fine scaricamento, anche se l'ha avviato un'altra vista (Impostazioni)
       if (p.error) { st.error = { kind: "install", msg: String(p.error) }; renderBanner(); } else reload();
     });
-    if (B().onCodingOpenProject) B().onCodingOpenProject((path) => Iris.coding.setProject(path));
     await reload();
   }
 
@@ -67,7 +67,7 @@
     renderBanner();
     const wanted = opts0.project && (c.projects || []).find((x) => x.path === opts0.project);
     const first = st.project || wanted || (c.projects || [])[0];
-    if (st.ready && first) await openProject(first);
+    if (st.ready && first) await openProject(first, opts0.session);
   }
 
   async function install() {
@@ -93,7 +93,7 @@
     st.folder = st.folderBy.get(p.path) || null; st.sessions = st.sessBy.get(p.path) || [];
     renderBanner(); document.dispatchEvent(new Event("iris-coding-project"));
   }
-  async function openProject(p) {
+  async function openProject(p, sid) {
     st.project = null; selectProject(p); st.open.add(p.path); renderProjects();
     try {
       st.folder = await loadSessions(p);
@@ -101,7 +101,8 @@
       if (!st.folder.ok || !st.ready) return renderProjects();
       st.sessions = st.sessBy.get(p.path) || [];
       renderSessions();
-      if (st.sessions[0]) await openSession(st.sessions[0].id);
+      const want = (sid && st.sessions.find((x) => x.id === sid)) || st.sessions[0];
+      if (want) await openSession(want.id);
     } catch (e) { st.error = { kind: "retry", msg: String(e) }; renderBanner(); }
   }
   async function toggleProject(p) {
@@ -139,6 +140,7 @@
   async function openSession(id, p) {
     if (p) selectProject(p);
     st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode();
+    if (opts0.session) { const s = st.sessions.find((x) => x.id === id); document.title = (s && s.title ? s.title + " · " : "") + "Iris · Coding"; }
     const list = await B().codingMessages(st.project.path, id);
     (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
     renderChat();
@@ -518,6 +520,7 @@
     answer: (reply) => answer(reply === "once" ? "once" : "reject"), // risposta dalla tacca: "once" oppure nega
     setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
     current: () => (st.project ? st.project.path : null),
+    session: () => st.session,
     busy: false,
   };
 })();

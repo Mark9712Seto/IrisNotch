@@ -452,31 +452,42 @@ pub async fn coding_test_llama(url: String) -> Result<Value, String> {
 
 /// la finestra Coding completa: una sola, la porta davanti se c'è già
 #[tauri::command]
-pub async fn open_coding_window(app: AppHandle, project: Option<String>) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window("coding") {
+pub async fn open_coding_window(app: AppHandle, project: Option<String>, session: Option<String>) -> Result<(), String> {
+    // una finestra per sessione: se è già aperta si porta davanti
+    let label = window_label(session.as_deref());
+    if let Some(w) = app.get_webview_window(&label) {
         let _ = w.unminimize();
         let _ = w.set_focus();
-        if let Some(p) = project {
-            let _ = w.emit("coding-open-project", p);
-        }
         return Ok(());
     }
-    let url = match &project {
-        Some(p) => format!("coding.html?project={}", urlencode(p)),
-        None => "coding.html".into(),
-    };
-    let mut b = tauri::WebviewWindowBuilder::new(&app, "coding", tauri::WebviewUrl::App(url.into()));
+    let mut q = Vec::new();
+    if let Some(p) = &project {
+        q.push(format!("project={}", urlencode(p)));
+    }
+    if let Some(s) = &session {
+        q.push(format!("session={}", urlencode(s)));
+    }
+    let url = if q.is_empty() { "coding.html".to_string() } else { format!("coding.html?{}", q.join("&")) };
+    let mut b = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(url.into()));
     // WebView2: tutte le finestre dell'app devono partire con gli stessi argomenti della principale,
     // altrimenti la finestra nuova non riesce a creare il suo WebView e si richiude subito
     if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
         b = b.additional_browser_args(&args);
     }
     b.title("Iris · Coding")
-        .inner_size(1100.0, 680.0)
-        .min_inner_size(720.0, 420.0)
+        .inner_size(900.0, 680.0)
+        .min_inner_size(560.0, 420.0)
         .build()
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+/// etichetta della finestra: "coding-" e l'id della sessione con solo lettere, cifre, - e _ (le etichette di Tauri non ammettono altro)
+fn window_label(session: Option<&str>) -> String {
+    match session {
+        Some(s) => format!("coding-{}", s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(60).collect::<String>()),
+        None => "coding".into(),
+    }
 }
 
 fn urlencode(s: &str) -> String {
@@ -521,6 +532,13 @@ mod glue_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn window_labels() {
+        assert_eq!(super::window_label(None), "coding");
+        assert_eq!(super::window_label(Some("ses_ab12")), "coding-ses_ab12");
+        assert_eq!(super::window_label(Some("a/b:c")), "coding-abc");
+    }
+
     #[test]
     fn context_file_created_once() {
         let d = std::env::temp_dir().join(format!("iris-ctx-{}", std::process::id()));
