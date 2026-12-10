@@ -174,6 +174,14 @@ impl Api {
         Self::send(self.req(reqwest::Method::POST, "/session", dir).json(&json!({ "title": title }))).await
     }
 
+    pub async fn rename(&self, dir: &str, id: &str, title: &str) -> Result<(), String> {
+        Self::send(self.req(reqwest::Method::PATCH, &format!("/session/{id}"), dir).json(&json!({ "title": title }))).await.map(|_| ())
+    }
+
+    pub async fn remove(&self, dir: &str, id: &str) -> Result<(), String> {
+        Self::send(self.req(reqwest::Method::DELETE, &format!("/session/{id}"), dir)).await.map(|_| ())
+    }
+
     pub async fn messages(&self, dir: &str, id: &str) -> Result<Value, String> {
         Self::send(self.req(reqwest::Method::GET, &format!("/session/{id}/message"), dir)).await
     }
@@ -263,6 +271,20 @@ pub async fn coding_create(app: AppHandle, dir: String, title: String) -> Result
 }
 
 #[tauri::command]
+pub async fn coding_rename(app: AppHandle, dir: String, session_id: String, title: String) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err(t("Il nome non può essere vuoto", "The name can't be empty"));
+    }
+    api(&app).await?.rename(&dir, &session_id, title).await
+}
+
+#[tauri::command]
+pub async fn coding_delete(app: AppHandle, dir: String, session_id: String) -> Result<(), String> {
+    api(&app).await?.remove(&dir, &session_id).await
+}
+
+#[tauri::command]
 pub async fn coding_messages(app: AppHandle, dir: String, session_id: String) -> Result<Value, String> {
     api(&app).await?.messages(&dir, &session_id).await
 }
@@ -292,6 +314,7 @@ pub async fn coding_reply(app: AppHandle, dir: String, request_id: String, reply
 #[tauri::command]
 pub async fn coding_follow(app: AppHandle, dir: String) -> Result<(), String> {
     let api = api(&app).await?;
+    ensure_context(&dir);
     let st = app.state::<CodingState>();
     let mut f = st.following.lock().unwrap();
     if f.contains_key(&dir) {
@@ -310,6 +333,39 @@ pub async fn coding_follow(app: AppHandle, dir: String) -> Result<(), String> {
     });
     f.insert(key, task);
     Ok(())
+}
+
+/* ---------------- contesto condiviso tra le sessioni ---------------- */
+
+/// file nella cartella del progetto che OpenCode passa a ogni sessione (vedi `instructions` in opencode.rs)
+pub const CONTEXT_FILE: &str = "IRIS-CONTESTO.md";
+
+const CONTEXT_TEMPLATE: &str = "# Contesto del progetto
+
+Memoria condivisa tra tutte le sessioni di Iris su questo progetto. Ogni sessione la riceve all'avvio.
+
+## Regole per l'agente
+- Prima di iniziare leggi questo file: cosa è già fatto, cosa è in corso in altre sessioni, cosa resta da fare.
+- Quando inizi un compito scrivilo in \"In corso\" (data e titolo breve), così un'altra sessione non lo rifà.
+- Quando finisci o ti fermi aggiorna il file: sposta il compito in \"Fatto\" con una riga di riepilogo e scrivi in \"Da fare\" cosa resta e i problemi trovati.
+- Le decisioni importanti (scelte di struttura, librerie, convenzioni) vanno in \"Decisioni\".
+- Tieni il file breve: riassumi, niente codice o log. Modifica solo le righe che servono e non cancellare il lavoro delle altre sessioni.
+
+## Decisioni
+
+## In corso
+
+## Fatto
+
+## Da fare
+";
+
+/// crea il file di contesto se manca; non lo tocca mai se c'è già (cartelle in sola lettura: si va avanti senza)
+pub fn ensure_context(dir: &str) {
+    let f = Path::new(dir).join(CONTEXT_FILE);
+    if Path::new(dir).is_dir() && !f.exists() {
+        let _ = std::fs::write(f, CONTEXT_TEMPLATE);
+    }
 }
 
 /* ---------------- progetti, finestra, configurazione ---------------- */
@@ -460,6 +516,20 @@ mod glue_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn context_file_created_once() {
+        let d = std::env::temp_dir().join(format!("iris-ctx-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join(super::CONTEXT_FILE);
+        super::ensure_context(d.to_str().unwrap());
+        assert!(std::fs::read_to_string(&f).unwrap().contains("## Da fare"));
+        std::fs::write(&f, "mio").unwrap();
+        super::ensure_context(d.to_str().unwrap()); // non sovrascrive il lavoro delle sessioni
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "mio");
+        super::ensure_context(d.join("manca").to_str().unwrap()); // cartella assente: niente panico, niente file
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn project_paths() {
         use super::resolve_project;

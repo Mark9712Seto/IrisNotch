@@ -753,6 +753,8 @@ pub fn run() {
             coding::coding_sessions,
             coding::coding_create,
             coding::coding_messages,
+            coding::coding_rename,
+            coding::coding_delete,
             coding::coding_send,
             coding::coding_abort,
             coding::coding_diff,

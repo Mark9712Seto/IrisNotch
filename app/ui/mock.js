@@ -271,6 +271,8 @@
     codingFollow: async () => {},
     codingSessions: async (dir) => { codingCalls++; return (ocSessions[dir] || []).slice(); },
     codingCreate: async (dir, title) => { const s = { id: ocId("ses"), title, directory: dir, time: { updated: Date.now() } }; (ocSessions[dir] = ocSessions[dir] || []).unshift(s); ocMsgs[s.id] = []; return s; },
+    codingRename: async (dir, id, title) => { const s = (ocSessions[dir] || []).find((x) => x.id === id); if (s) s.title = title; },
+    codingDelete: async (dir, id) => { ocSessions[dir] = (ocSessions[dir] || []).filter((x) => x.id !== id); delete ocMsgs[id]; },
     codingMessages: async (dir, id) => JSON.parse(JSON.stringify(ocMsgs[id] || [])),
     codingSend: async (dir, id, text) => { ocRun(dir, id, text); },
     codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),

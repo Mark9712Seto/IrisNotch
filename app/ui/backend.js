@@ -86,6 +86,8 @@
     codingFollow: (dir) => invoke("coding_follow", { dir }),
     codingSessions: (dir) => invoke("coding_sessions", { dir }),
     codingCreate: (dir, title) => invoke("coding_create", { dir, title }),
+    codingRename: (dir, sessionId, title) => invoke("coding_rename", { dir, sessionId, title }),
+    codingDelete: (dir, sessionId) => invoke("coding_delete", { dir, sessionId }),
     codingMessages: (dir, sessionId) => invoke("coding_messages", { dir, sessionId }),
     codingSend: (dir, sessionId, text) => invoke("coding_send", { dir, sessionId, text }),
     codingAbort: (dir, sessionId) => invoke("coding_abort", { dir, sessionId }),

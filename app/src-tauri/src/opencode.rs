@@ -61,6 +61,8 @@ pub fn config_json(c: &Coding) -> Value {
             "models": { (c.model.clone()): { "name": c.model } }
         }},
         "model": format!("iris/{}", c.model),
+        // contesto condiviso tra le sessioni: OpenCode lo cerca nella cartella del progetto e lo passa a ogni sessione
+        "instructions": [crate::coding::CONTEXT_FILE],
         "permission": { "bash": "ask", "edit": "allow" }
     })
 }
