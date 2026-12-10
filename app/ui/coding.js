@@ -255,13 +255,40 @@
 
   /* ---------- azioni ---------- */
 
+  /* allegati: immagini (anche incollate o trascinate), codice, MD; partono con il messaggio come file "data:" */
+  const MAX_FILE = 10 * 1024 * 1024;
+  const TEXT_EXT = /\.(md|txt|json|ya?ml|toml|ini|csv|log|xml|html?|css|s[ac]ss|js|mjs|cjs|jsx|ts|tsx|py|rs|go|java|kt|c|h|cpp|hpp|cs|php|rb|sh|ps1|bat|sql|vue|svelte)$/i;
+  let files = [];
+  function addFiles(list) {
+    [...list].forEach((f) => {
+      if (f.size > MAX_FILE) return showErr(T("{n}: troppo grande (massimo 10 MB)", { n: f.name }));
+      const mime = f.type || (TEXT_EXT.test(f.name) ? "text/plain" : "");
+      if (!mime) return showErr(T("{n}: tipo di file non supportato", { n: f.name }));
+      const r = new FileReader();
+      r.onload = () => { files.push({ filename: f.name || "immagine.png", mime, url: String(r.result).replace(/^data:[^;,]*/, "data:" + mime) }); renderFiles(); };
+      r.readAsDataURL(f);
+    });
+  }
+  function renderFiles() {
+    ui.files.textContent = ""; ui.files.hidden = !files.length;
+    files.forEach((f, i) => {
+      const c = el("span", "cod-file-chip"); c.title = f.filename;
+      if (f.mime.startsWith("image/")) { const im = el("img"); im.src = f.url; c.append(im); } else c.append(icon("clip"));
+      c.append(el("span", null, f.filename));
+      const x = el("button", "ic"); x.title = T("Togli"); x.append(icon("x")); x.onclick = () => { files.splice(i, 1); renderFiles(); };
+      c.append(x); ui.files.append(c);
+    });
+    paint();
+  }
+
   async function send() {
     const text = ui.input.value.trim();
-    if (!text || !st.project) return;
+    if ((!text && !files.length) || !st.project) return;
     if (!st.session) await newSession();
+    const att = files; files = []; renderFiles();
     ui.input.value = "";
     setBusy(true);
-    try { await B().codingSend(st.project.path, st.session, text); }
+    try { await B().codingSend(st.project.path, st.session, text, att); }
     catch (e) { setBusy(false); showErr(e); }
   }
 
@@ -323,7 +350,15 @@
     ui.send = el("button", "ic send"); ui.send.title = T("Invia"); ui.send.append(icon("send")); ui.send.onclick = send;
     ui.stop = el("button", "ic send"); ui.stop.title = T("Ferma"); ui.stop.append(icon("stop")); ui.stop.hidden = true;
     ui.stop.onclick = () => B().codingAbort(st.project.path, st.session).catch(showErr);
-    comp.append(ui.mode, ui.input, ui.mic, ui.send, ui.stop);
+    ui.attach = el("button", "ic"); ui.attach.title = T("Allega file o immagini (anche Ctrl+V o trascinandoli qui)"); ui.attach.append(icon("clip"));
+    const pick = el("input"); pick.type = "file"; pick.multiple = true; pick.hidden = true;
+    ui.attach.onclick = () => pick.click(); pick.onchange = () => { addFiles(pick.files); pick.value = ""; };
+    ui.input.addEventListener("paste", (e) => { if (e.clipboardData && e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } });
+    comp.addEventListener("dragover", (e) => { e.preventDefault(); comp.classList.add("drop"); });
+    comp.addEventListener("dragleave", () => comp.classList.remove("drop"));
+    comp.addEventListener("drop", (e) => { e.preventDefault(); comp.classList.remove("drop"); if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+    ui.files = el("div", "cod-files"); ui.files.hidden = true;
+    comp.append(ui.mode, ui.attach, pick, ui.input, ui.mic, ui.send, ui.stop);
 
     // sessione staccata: al posto della chat un avviso con "Riattacca"
     ui.det = el("div", "cod-detbox"); ui.det.hidden = true;
@@ -331,7 +366,7 @@
     const re = el("button", "btn sm ok", T("Riattacca")); re.onclick = () => B().codingReattach(st.session).catch(showErr);
     ui.det.append(re); ui.comp = comp;
     if (layout === "window") {
-      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, comp);
+      const col = el("div", "cod-work"); col.append(ui.banner, ui.chat, ui.perm, ui.files, comp);
       const right = el("div", "cod-right");
       const tabs = el("div", "modes cod-tabs");
       const tFiles = el("button", "on", T("File")), tPrev = el("button", null, T("Anteprima"));
@@ -349,7 +384,7 @@
       right.append(tabs, ui.diff, ui.preview);
       main.append(col, right);
     } else {
-      main.append(ui.banner, ui.det, ui.chat, ui.perm, ui.diff, comp);
+      main.append(ui.banner, ui.det, ui.chat, ui.perm, ui.diff, ui.files, comp);
     }
     root.append(side, main);
     renderMode();
@@ -442,7 +477,7 @@
   function renderDetached() {
     if (!ui.det) return;
     const d = !!(st.session && st.detached.has(st.session));
-    ui.det.hidden = !d; [ui.chat, ui.perm, ui.diff, ui.comp].forEach((x) => x && x.classList.toggle("cod-hide", d));
+    ui.det.hidden = !d; [ui.chat, ui.perm, ui.diff, ui.files, ui.comp].forEach((x) => x && x.classList.toggle("cod-hide", d));
   }
   function renderMode() {
     const all = st.allowAll;
@@ -485,6 +520,7 @@
       m.parts.forEach((p) => {
         if (ui.prevUrl && !ui.prevUrl.value && p.text) { const u = /https?:\/\/(localhost|127\.0\.0\.1):\d+[^\s)'"]*/.exec(p.text); if (u) ui.prevUrl.value = u[0]; }
         if (p.type === "text" && p.text && !p.synthetic) c.append(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), p.text));
+        if (p.type === "file") { const f = el("div", "act done", p.filename || p.mime || T("allegato")); f.prepend(icon("clip")); c.append(f); }
         if (p.type === "tool") {
           const s = p.state || {};
           const what = s.title || (s.input && (s.input.command || s.input.filePath || s.input.path)) || "";

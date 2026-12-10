@@ -86,6 +86,12 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 /* finestra di una sola sessione: niente elenco dei progetti */
 .cod-single .cod-side{display:none}
 .cod-hide{display:none!important}
+.cod-files{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 6px}.cod-files[hidden]{display:none}
+.cod-file-chip{display:flex;align-items:center;gap:6px;max-width:220px;height:30px;padding:0 2px 0 8px;border:1px solid var(--line);border-radius:9px;background:#12141d;font-size:12px;color:#cfd3e3}
+.cod-file-chip>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cod-file-chip img{width:22px;height:22px;object-fit:cover;border-radius:5px;flex:none}.cod-file-chip>i{width:13px;height:13px;flex:none;color:var(--muted)}
+.cod-file-chip .ic{width:22px;height:22px}.cod-file-chip .ic i{width:11px;height:11px}
+.cod-comp.drop{box-shadow:inset 0 0 0 1px var(--accent)}
 .cod-detbox{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;color:var(--muted);padding:20px}
 .cod-detbox[hidden]{display:none}
 .cod-detbox i{width:28px;height:28px;color:var(--accent)}.cod-detbox b{color:var(--fg)}

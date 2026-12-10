@@ -95,7 +95,7 @@
     codingRename: (dir, sessionId, title) => invoke("coding_rename", { dir, sessionId, title }),
     codingDelete: (dir, sessionId) => invoke("coding_delete", { dir, sessionId }),
     codingMessages: (dir, sessionId) => invoke("coding_messages", { dir, sessionId }),
-    codingSend: (dir, sessionId, text) => invoke("coding_send", { dir, sessionId, text }),
+    codingSend: (dir, sessionId, text, files) => invoke("coding_send", { dir, sessionId, text, files: files && files.length ? files : null }),
     codingAbort: (dir, sessionId) => invoke("coding_abort", { dir, sessionId }),
     codingDiff: (dir, sessionId) => invoke("coding_diff", { dir, sessionId }),
     codingReply: (dir, requestId, reply) => invoke("coding_reply", { dir, requestId, reply }),

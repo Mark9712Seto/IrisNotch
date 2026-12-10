@@ -153,11 +153,12 @@
     if (i >= 0) m.parts[i] = part; else m.parts.push(part);
     ocEmit(dir, "message.part.updated", { part });
   }
-  async function ocRun(dir, sid, text) {
+  async function ocRun(dir, sid, text, files) {
     const u = { id: ocId("msg"), sessionID: sid, role: "user" };
     ocMsgs[sid].push({ info: u, parts: [] });
     ocEmit(dir, "message.updated", { info: u });
     ocPart(dir, sid, u.id, { id: ocId("prt"), messageID: u.id, sessionID: sid, type: "text", text });
+    (files || []).forEach((f) => ocPart(dir, sid, u.id, { id: ocId("prt"), messageID: u.id, sessionID: sid, type: "file", mime: f.mime, filename: f.filename, url: f.url }));
     ocEmit(dir, "session.status", { sessionID: sid, status: { type: "busy" } });
     const a = { id: ocId("msg"), sessionID: sid, role: "assistant" };
     ocMsgs[sid].push({ info: a, parts: [] });
@@ -274,7 +275,7 @@
     codingRename: async (dir, id, title) => { const s = (ocSessions[dir] || []).find((x) => x.id === id); if (s) s.title = title; },
     codingDelete: async (dir, id) => { ocSessions[dir] = (ocSessions[dir] || []).filter((x) => x.id !== id); delete ocMsgs[id]; },
     codingMessages: async (dir, id) => JSON.parse(JSON.stringify(ocMsgs[id] || [])),
-    codingSend: async (dir, id, text) => { ocRun(dir, id, text); },
+    codingSend: async (dir, id, text, files) => { ocRun(dir, id, text, files); },
     codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
     codingDiff: async (dir, id) => ocDiff[id] || [],
     codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },

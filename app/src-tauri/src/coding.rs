@@ -186,8 +186,9 @@ impl Api {
         Self::send(self.req(reqwest::Method::GET, &format!("/session/{id}/message"), dir)).await
     }
 
-    pub async fn prompt(&self, dir: &str, id: &str, text: &str) -> Result<(), String> {
-        Self::send(self.req(reqwest::Method::POST, &format!("/session/{id}/prompt_async"), dir).json(&json!({ "parts": [{ "type": "text", "text": text }] }))).await.map(|_| ())
+    pub async fn prompt(&self, dir: &str, id: &str, text: &str, files: &[Value]) -> Result<(), String> {
+        let parts = prompt_parts(text, files)?;
+        Self::send(self.req(reqwest::Method::POST, &format!("/session/{id}/prompt_async"), dir).json(&json!({ "parts": parts }))).await.map(|_| ())
     }
 
     pub async fn abort(&self, dir: &str, id: &str) -> Result<(), String> {
@@ -290,8 +291,27 @@ pub async fn coding_messages(app: AppHandle, dir: String, session_id: String) ->
 }
 
 #[tauri::command]
-pub async fn coding_send(app: AppHandle, dir: String, session_id: String, text: String) -> Result<(), String> {
-    api(&app).await?.prompt(&dir, &session_id, &text).await
+pub async fn coding_send(app: AppHandle, dir: String, session_id: String, text: String, files: Option<Vec<Value>>) -> Result<(), String> {
+    api(&app).await?.prompt(&dir, &session_id, &text, &files.unwrap_or_default()).await
+}
+
+/// testo più allegati come parti di OpenCode; gli allegati arrivano dall'interfaccia come file "data:" (immagini, codice, MD)
+pub fn prompt_parts(text: &str, files: &[Value]) -> Result<Vec<Value>, String> {
+    let mut parts = Vec::new();
+    if !text.trim().is_empty() {
+        parts.push(json!({ "type": "text", "text": text }));
+    }
+    for f in files {
+        let (mime, url) = (f["mime"].as_str().unwrap_or(""), f["url"].as_str().unwrap_or(""));
+        if mime.is_empty() || !url.starts_with("data:") {
+            return Err(t("Allegato non valido", "Invalid attachment"));
+        }
+        parts.push(json!({ "type": "file", "mime": mime, "url": url, "filename": f["filename"].as_str().unwrap_or("file") }));
+    }
+    if parts.is_empty() {
+        return Err(t("Messaggio vuoto", "Empty message"));
+    }
+    Ok(parts)
 }
 
 #[tauri::command]
@@ -553,6 +573,18 @@ mod glue_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn prompt_with_attachments() {
+        use serde_json::json;
+        let f = json!({ "mime": "image/png", "url": "data:image/png;base64,AAAA", "filename": "a.png" });
+        let p = super::prompt_parts("guarda", &[f]).unwrap();
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[1]["type"], "file");
+        assert_eq!(super::prompt_parts("", &[json!({ "mime": "text/plain", "url": "data:text/plain;base64,aGk=" })]).unwrap().len(), 1);
+        assert!(super::prompt_parts("x", &[json!({ "mime": "image/png", "url": "file:///etc/passwd" })]).is_err());
+        assert!(super::prompt_parts("  ", &[]).is_err());
+    }
+
     #[test]
     fn window_labels() {
         assert_eq!(super::window_label(None), "coding");
