@@ -123,9 +123,9 @@
   function expandedRect(E = EXP) {
     const c = collapsedRect(), w = Math.min(E.w, scr.w), h = Math.min(E.h, scr.wh - 16);
     if (bubble()) {
-      // si apre verso il lato dove c'è più spazio, partendo dall'angolo della bolla
-      const left = c.x + c.w / 2 < scr.w / 2, up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
-      return { x: cl(left ? c.x : c.x + c.w - w, scr.wx + 8, scr.wx + scr.ww - w - 8), y: cl(up ? c.y : c.y + c.h - h, scr.wy + 8, scr.wy + scr.wh - h - 8), w, h };
+      // occhi al centro (barra A): si apre dal centro della bolla verso destra e sinistra, in giù o in su dove c'è più spazio
+      const up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
+      return { x: cl(c.x + c.w / 2 - w / 2, scr.wx + 8, scr.wx + scr.ww - w - 8), y: cl(up ? c.y : c.y + c.h - h, scr.wy + 8, scr.wy + scr.wh - h - 8), w, h };
     }
     return { x: cl(c.x + c.w / 2 - w / 2, 0, scr.w - w), y: 0, w, h };
   }
@@ -238,8 +238,10 @@
   isl.addEventListener("pointerdown", async (e) => {
     if (e.button !== 0) return;
     const onEyes = $("eyes").contains(e.target);
-    if (expanded && !onEyes) return;
-    const d = (drag = { on: false, onEyes, inMini: $("mini").contains(e.target), sx: e.clientX, sy: e.clientY });
+    // da aperta si prende dalla barra in alto (occhi compresi: la barra sta sopra di loro), non da bottoni e menu
+    const onBar = expanded && $("bar").contains(e.target) && !e.target.closest("button, input, textarea, .opt-menu");
+    if (expanded && !onEyes && !onBar) return;
+    const d = (drag = { on: false, onEyes, onBar, inMini: $("mini").contains(e.target), sx: e.clientX, sy: e.clientY });
     try { isl.setPointerCapture(e.pointerId); } catch (err) {}
     d.t = setTimeout(() => beginDrag(e), 280);
   });
@@ -249,8 +251,8 @@
     isl.classList.add("dragging");
     const p = await pointer(e);
     if (p.screen && p.screen.name !== undefined && p.screen.name !== scr.name) scr = p.screen;
-    if (expanded && pinned && Iris.isTauri) {
-      // aperta e fissata con la puntina: si sposta tutta l'isola aperta, senza richiuderla (come la bolla: dentro la pagina)
+    if (expanded && Iris.isTauri) {
+      // aperta: si sposta tutta l'isola aperta presa dalla barra, senza richiuderla (come la bolla: dentro la pagina)
       const c = collapsedRect();
       d.keep = true; d.off = { x: p.x - (c.x + c.w / 2), y: p.y - (c.y + c.h / 2) };
       d.grab = { x: p.x - cur.x, y: p.y - cur.y }; // dove l'hai presa, rispetto all'angolo dell'isola aperta
@@ -401,9 +403,9 @@
     if (!expanded) { clearTimeout(hoverT); expand(); }
     else if (d.onEyes) eyes.poke();
   }
-  /* Isola aperta lasciata dopo il trascinamento con la puntina: resta dove l'hai messa, spostata solo quanto
+  /* Isola aperta lasciata dopo il trascinamento dalla barra: resta dove l'hai messa, spostata solo quanto
      basta per stare dentro lo schermo (sopra la barra delle applicazioni). Si sceglie la tacca o la bolla
-     e il suo punto in modo che l'isola aperta torni proprio lì (si apre sempre da un angolo della bolla). */
+     e il suo punto in modo che l'isola aperta torni proprio lì (si apre dal centro della bolla). */
   function keepWhereDropped() {
     const r = cur, w = r.w, h = r.h;
     if (r.y < SNAP) {
@@ -413,9 +415,9 @@
     }
     I().mode = "bubble";
     const tx = cl(r.x, scr.wx + 8, scr.wx + scr.ww - w - 8), ty = cl(r.y, scr.wy + 8, scr.wy + scr.wh - h - 8);
-    const c = collapsedRect(), cw = c.w, ch = c.h;
-    const left = tx + cw / 2 < scr.w / 2, up = ty + ch / 2 < scr.wy + scr.wh / 2;
-    I().x = left ? tx + cw / 2 : tx + w - cw / 2;
+    const ch = collapsedRect().h;
+    const up = ty + ch / 2 < scr.wy + scr.wh / 2;
+    I().x = tx + w / 2;
     I().y = up ? ty + ch / 2 : ty + h - ch / 2;
   }
   /* Molla: l'isola va al suo posto passando un po' oltre e assestandosi. Si muove solo dentro la pagina
@@ -435,7 +437,7 @@
   $("pinBtn").onclick = () => { pinned = !pinned; $("pinBtn").classList.toggle("on", pinned); };
 
   /* gli occhi seguono il mouse (anche fuori dalla finestra: la posizione la dà il programma) */
-  function eyesCenter() { const r = cur || collapsedRect(), b = border(); return expanded ? { x: r.x + 10 + 61, y: r.y + 13 + 13 } : { x: r.x + b + 61, y: r.y + b + 13 }; }
+  function eyesCenter() { const r = cur || collapsedRect(), b = border(); return expanded ? { x: r.x + r.w / 2, y: r.y + 13 + 13 } : { x: r.x + b + 61, y: r.y + b + 13 }; }
   /* Come guarda il mouse: l'umore cambia ogni 2-6 minuti. "curioso" lo segue da lontano e con attenzione,
      "normale" come sempre, "distratto" lo guarda solo ogni tanto. */
   const UMORI = { curioso: { gain: 1.5, raggio: 1100, quota: 1 }, normale: { gain: 1, raggio: 700, quota: 1 }, distratto: { gain: 0.6, raggio: 400, quota: 0.25 } };
@@ -1458,7 +1460,16 @@
   $("popBtn").onclick = () => B.openCodingWindow(Iris.coding.current()).catch((e) => B.log("errore", e));
   Iris.coding.onAttention((on) => {
     if (on) { setMode("coding"); setState("approval"); expand(); }
-    else if (isl.dataset.state === "approval") setState("idle");
+    else if (isl.dataset.state === "approval") setState(Iris.coding.busy ? "thinking" : "idle");
+  });
+  // gli occhi seguono anche il lavoro dell'agente Coding (pensa, usa uno strumento, scrive), come in Chat
+  Iris.coding.onActivity((s, tool) => {
+    if (run || voiceMode || isl.dataset.state === "approval") return; // una risposta della Chat o la voce hanno la precedenza
+    clearTimeout(doneTimer);
+    if (s === "tool") return setState("tool", T("Uso: {t}", { t: tool || "strumento" }));
+    if (s === "replying") return isl.dataset.state !== "replying" && setState("replying");
+    setState(s);
+    if (s === "done" || s === "error") doneTimer = setTimeout(() => { if (isl.dataset.state === s) setState("idle"); }, s === "done" ? 1500 : 3500);
   });
 
   /* ---------- animazioni personali (cartella "animazioni", file .json) ---------- */
