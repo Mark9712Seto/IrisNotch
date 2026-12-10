@@ -14,6 +14,11 @@
 - **Coding permissions in the notch:** with the island closed, the coding agent's requests are asked in the stretched notch, like in Chat (Enter allows once, Esc denies, click the eyes to see everything).
 - **The eyes follow the coding agent too:** thinking, using a tool, writing, done, like in Chat.
 - **Island:** the open island can be dragged by its top bar (eyes included) without closing it; from the bubble it now opens from the centre towards both sides, like the notch.
+- **Session windows:** the button at the top opens the session in its own window, styled like the app, that you can resize, snap to a side of the screen, maximize or minimize to the taskbar. At the top you switch project and session; several windows can be open. In the notch a session shown in a window says so, with "Reattach".
+- **More models for Coding:** add models in Settings → Coding (address, model and an optional key, kept in Windows Credential Manager) and pick the one for new sessions. Next to the mic you choose the model for the session, and each session remembers it.
+- **Attachments:** attach images, code and Markdown files to a coding message (paperclip, Ctrl+V or drag and drop).
+- **Sessions:** pin them at the top; the + for a new project is next to "Projects"; removing a project asks for confirmation. The mic works with clicks like in Chat: click to record, click to transcribe, Esc cancels.
+- No more red spell-check underlines and no browser menu on right-click (it stays in text fields for copy and paste). The eyes stay centred while the island opens.
 
 ## v0.2.3 — 2026-12-09
 
@@ -66,6 +71,11 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 - **Permessi del Coding nella tacca:** a isola chiusa le richieste dell'agente Coding si chiedono nella tacca allungata, come in Chat (Invio una volta, Esc nega, clic sugli occhi per vedere tutto).
 - **Gli occhi seguono anche l'agente Coding:** pensa, usa uno strumento, scrive, fatto, come in Chat.
 - **Isola:** da aperta si trascina dalla barra in alto (occhi compresi) senza richiudersi; dalla bolla ora si apre dal centro verso entrambi i lati, come la tacca.
+- **Finestre di sessione:** il bottone in alto apre la sessione in una finestra sua, con lo stile dell'app, che si ridimensiona, si aggancia a un lato dello schermo, si ingrandisce o si riduce nella barra delle applicazioni. In alto si cambia progetto e sessione; si possono aprire più finestre. Nell'isola una sessione aperta in finestra lo dice, con "Riattacca".
+- **Più modelli per il Coding:** in Impostazioni → Coding si aggiungono modelli (indirizzo, modello e chiave facoltativa, che resta nel Gestore credenziali di Windows) e si sceglie quello delle sessioni nuove. Accanto al microfono si sceglie il modello della sessione, e ogni sessione se lo ricorda.
+- **Allegati:** immagini, codice e file Markdown si allegano al messaggio del Coding (graffetta, Ctrl+V o trascinandoli).
+- **Sessioni:** si fissano in alto; il + per un nuovo progetto sta accanto a "Progetti"; togliere un progetto chiede conferma. Il microfono va a clic come in Chat: clic registra, clic trascrive, Esc annulla.
+- Niente più sottolineature rosse del correttore e niente menu del browser col tasto destro (resta nei campi di testo per copia e incolla). Gli occhi restano al centro mentre l'isola si apre.
 ### v0.2.3 — 09/12/2026
 
 - **Correzione: Iris non partiva sui PC senza driver video** (per esempio le macchine virtuali): Windows diceva `vulkan-1.dll was not found`. Ora l'installer mette il loader Vulkan accanto al programma; senza driver della scheda video, la trascrizione vocale locale usa la CPU.
