@@ -8,8 +8,6 @@
   if (!T) { Iris.backend = Iris.mock; Iris.isTauri = false; return; }
 
   Iris.isTauri = true;
-  // niente correttore del browser: segue la lingua di Windows, non quella dell'app (spellcheck si eredita da <html>)
-  document.documentElement.spellcheck = false;
   // niente menu del browser (Indietro, Aggiorna, Stampa…): resta solo nei campi di testo e sul testo selezionato, per copia e incolla
   document.addEventListener("contextmenu", (e) => {
     if (!e.target.closest("input, textarea, [contenteditable]") && !String(getSelection())) e.preventDefault();
