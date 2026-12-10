@@ -75,6 +75,8 @@ pub fn export(
         hermes_key,
         stt_key,
         tts_key,
+        // shortcut: le chiavi dei modelli Coding in più non vanno nell'esportazione, si rimettono a mano sull'altro PC
+        model_keys: None,
     });
 
     let projects = if include_projects {

@@ -186,9 +186,12 @@ impl Api {
         Self::send(self.req(reqwest::Method::GET, &format!("/session/{id}/message"), dir)).await
     }
 
-    pub async fn prompt(&self, dir: &str, id: &str, text: &str, files: &[Value]) -> Result<(), String> {
-        let parts = prompt_parts(text, files)?;
-        Self::send(self.req(reqwest::Method::POST, &format!("/session/{id}/prompt_async"), dir).json(&json!({ "parts": parts }))).await.map(|_| ())
+    pub async fn prompt(&self, dir: &str, id: &str, text: &str, files: &[Value], model: Option<Value>) -> Result<(), String> {
+        let mut body = json!({ "parts": prompt_parts(text, files)? });
+        if let Some(m) = model {
+            body["model"] = m;
+        }
+        Self::send(self.req(reqwest::Method::POST, &format!("/session/{id}/prompt_async"), dir).json(&body)).await.map(|_| ())
     }
 
     pub async fn abort(&self, dir: &str, id: &str) -> Result<(), String> {
@@ -291,8 +294,10 @@ pub async fn coding_messages(app: AppHandle, dir: String, session_id: String) ->
 }
 
 #[tauri::command]
-pub async fn coding_send(app: AppHandle, dir: String, session_id: String, text: String, files: Option<Vec<Value>>) -> Result<(), String> {
-    api(&app).await?.prompt(&dir, &session_id, &text, &files.unwrap_or_default()).await
+pub async fn coding_send(app: AppHandle, dir: String, session_id: String, text: String, files: Option<Vec<Value>>, model: Option<String>) -> Result<(), String> {
+    // un modello tolto dalle impostazioni nel frattempo: si torna al principale
+    let m = crate::opencode::model_ref(&coding_settings(&app), model.as_deref().unwrap_or("")).or_else(|| crate::opencode::model_ref(&coding_settings(&app), ""));
+    api(&app).await?.prompt(&dir, &session_id, &text, &files.unwrap_or_default(), m).await
 }
 
 /// testo più allegati come parti di OpenCode; gli allegati arrivano dall'interfaccia come file "data:" (immagini, codice, MD)

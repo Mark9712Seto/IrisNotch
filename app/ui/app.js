@@ -1185,6 +1185,8 @@
     s.autostart = $("sAutostart").checked; s.debug = $("sDebug").checked;
     s.coding.enabled = $("sCodingOn").checked; s.coding.llamaUrl = $("cUrl").value.trim().replace(/\/+$/, "");
     s.coding.model = $("cModel").value.trim() || "brain"; s.coding.projectsDir = $("cDir").value.trim();
+    s.coding.models = [...$("cModelList").children].map((r) => ({ id: r.dataset.id, name: r.querySelector(".mn").value.trim(), url: r.querySelector(".mu").value.trim().replace(/\/+$/, ""), model: r.querySelector(".mm").value.trim() })).filter((m) => m.url && m.model);
+    s.coding.defaultModel = s.coding.models.some((m) => m.id === $("cDefault").value) ? $("cDefault").value : "iris";
     s.island.follow = $("sFollow").checked; if (!s.island.follow) eyes.lookAt(null);
     const ow = $("sOpenWhen").value; s.island.open = ow === "click" ? "click" : "hover"; if (ow !== "click") s.island.openDelay = +ow;
     s.island.closeDelay = +$("sCloseAfter").value;
@@ -1195,6 +1197,8 @@
     if ($("sKey").value) secrets.hermesKey = $("sKey").value;
     if ($("sSttKey").value) secrets.sttKey = $("sSttKey").value;
     if ($("sTtsKey").value) secrets.ttsKey = $("sTtsKey").value;
+    const mk = {}; [...$("cModelList").children].forEach((r) => { const k = r.querySelector(".mk").value.trim(); if (k) mk[r.dataset.id] = k; });
+    if (Object.keys(mk).length) secrets.modelKeys = mk;
     return secrets;
   }
   // compleanno: giorno e mese scelti da due tendine
@@ -1378,8 +1382,26 @@
   function fillCoding(s) {
     const c = s.coding || {};
     $("sCodingOn").checked = !!c.enabled; $("cUrl").value = c.llamaUrl || ""; $("cModel").value = c.model || "brain"; $("cDir").value = c.projectsDir || "";
+    $("cModelList").textContent = ""; (c.models || []).forEach(modelRow); fillDefault(c.defaultModel || "iris");
     $("sCfgRes").textContent = ""; $("sImpBox").hidden = true;
   }
+  // modelli in più: una riga per modello (nome, indirizzo, modello, chiave facoltativa)
+  function modelRow(m) {
+    const r = document.createElement("div"); r.className = "cmod"; r.dataset.id = m.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const inp = (cls, ph, v, type) => { const i = document.createElement("input"); i.className = cls; i.placeholder = ph; i.value = v || ""; if (type) i.type = type; i.oninput = () => fillDefault($("cDefault").value); return i; };
+    const x = document.createElement("button"); x.className = "ic"; x.title = T("Togli"); x.innerHTML = icon("x");
+    x.onclick = () => { r.remove(); fillDefault($("cDefault").value); markDirty(true); };
+    r.append(inp("mn", T("Nome (es. Modello grande)"), m.name), x, inp("mu", "https://…/v1", m.url), inp("mm", T("modello"), m.model), inp("mk", m.hasKey ? T("•••••••• salvata") : T("chiave (facoltativa)"), "", "password"));
+    $("cModelList").append(r);
+  }
+  function fillDefault(cur) {
+    const sel = $("cDefault"); sel.textContent = "";
+    const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
+    add("iris", T("Principale ({m})", { m: $("cModel").value.trim() || "brain" }));
+    [...$("cModelList").children].forEach((r) => add(r.dataset.id, r.querySelector(".mn").value.trim() || r.querySelector(".mm").value.trim() || T("Senza nome")));
+    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "iris";
+  }
+  $("cAddModel").onclick = () => { modelRow({}); fillDefault($("cDefault").value); markDirty(true); };
   // impostazioni a schede: una sola pagina, le sezioni si mostrano per scheda (in Coding si apre sulla scheda Coding)
   function showTab(t) {
     $("setTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));

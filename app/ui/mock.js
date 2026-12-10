@@ -26,7 +26,7 @@
     debug: false,
     islandSessions: [],
     pinnedLocal: [],
-    coding: { enabled: true, llamaUrl: "http://192.168.41.100:8080/v1", model: "brain", projectsDir: "D:\\Progetti", projects: [{ name: "hub-assistant", path: "D:\\Progetti\\hub-assistant" }, { name: "irisnotch", path: "\\\\nas\\progetti\\irisnotch" }] },
+    coding: { enabled: true, llamaUrl: "http://192.168.41.100:8080/v1", model: "brain", projectsDir: "D:\\Progetti", models: [{ id: "big1", name: "Modello grande", url: "https://api.example/v1", model: "big", hasKey: true }], defaultModel: "iris", projects: [{ name: "hub-assistant", path: "D:\\Progetti\\hub-assistant" }, { name: "irisnotch", path: "\\\\nas\\progetti\\irisnotch" }] },
   };
   let modelDownloaded = true;
   let localInstalled = true, oldQwenMb = 0;
@@ -275,7 +275,7 @@
     codingRename: async (dir, id, title) => { const s = (ocSessions[dir] || []).find((x) => x.id === id); if (s) s.title = title; },
     codingDelete: async (dir, id) => { ocSessions[dir] = (ocSessions[dir] || []).filter((x) => x.id !== id); delete ocMsgs[id]; },
     codingMessages: async (dir, id) => JSON.parse(JSON.stringify(ocMsgs[id] || [])),
-    codingSend: async (dir, id, text, files) => { ocRun(dir, id, text, files); },
+    codingSend: async (dir, id, text, files, model) => { ocRun(dir, id, text, files); },
     codingAbort: async (dir, id) => ocEmit(dir, "session.idle", { sessionID: id }),
     codingDiff: async (dir, id) => ocDiff[id] || [],
     codingReply: async (dir, id, reply) => { if (!["once", "reject"].includes(reply)) throw new Error("risposta non ammessa"); ocAfterReply(id, reply); },

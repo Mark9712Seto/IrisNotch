@@ -52,6 +52,12 @@ fn save_settings(app: AppHandle, st: State<AppState>, settings: Settings, secret
             settings::set_secret(name, v)?;
         }
     }
+    for (id, v) in secrets.model_keys.iter().flatten() {
+        let id: String = id.chars().filter(|c| c.is_ascii_alphanumeric()).take(24).collect();
+        if !id.is_empty() && !v.trim().is_empty() {
+            settings::set_secret(&format!("coding-{id}"), v.trim())?;
+        }
+    }
     settings::save(&app, &settings)?;
     let autostart = settings.autostart;
     *st.settings.lock().unwrap() = settings;

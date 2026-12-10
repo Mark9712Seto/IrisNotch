@@ -63,7 +63,7 @@
   async function reload() {
     settings = await B().getSettings();
     const c = settings.coding || {};
-    renderProjects();
+    renderProjects(); renderModels();
     if (!c.enabled) return;
     const status = await B().codingStatus();
     if (!status.installed) { st.error = { kind: "install", msg: T("Per usare il Coding serve OpenCode (circa 80 MB).") }; renderBanner(); return; }
@@ -144,7 +144,7 @@
 
   async function openSession(id, p) {
     if (p) selectProject(p);
-    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode(); renderDetached();
+    st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode(); renderDetached(); renderModels();
     if (opts0.session) { const s = st.sessions.find((x) => x.id === id); document.title = (s && s.title ? s.title + " · " : "") + "Iris · Coding"; }
     const list = await B().codingMessages(st.project.path, id);
     (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
@@ -284,11 +284,12 @@
   async function send() {
     const text = ui.input.value.trim();
     if ((!text && !files.length) || !st.project) return;
-    if (!st.session) await newSession();
+    const model = ui.model.value; // scelto prima che la sessione esista: resta quello
+    if (!st.session) { await newSession(); ui.model.value = model; ui.model.onchange(); }
     const att = files; files = []; renderFiles();
     ui.input.value = "";
     setBusy(true);
-    try { await B().codingSend(st.project.path, st.session, text, att); }
+    try { await B().codingSend(st.project.path, st.session, text, att, model); }
     catch (e) { setBusy(false); showErr(e); }
   }
 
@@ -358,7 +359,9 @@
     comp.addEventListener("dragleave", () => comp.classList.remove("drop"));
     comp.addEventListener("drop", (e) => { e.preventDefault(); comp.classList.remove("drop"); if (e.dataTransfer) addFiles(e.dataTransfer.files); });
     ui.files = el("div", "cod-files"); ui.files.hidden = true;
-    comp.append(ui.mode, ui.attach, pick, ui.input, ui.mic, ui.send, ui.stop);
+    ui.model = el("select", "cod-model"); ui.model.title = T("Modello di questa sessione");
+    ui.model.onchange = () => { if (!st.session) return; const m = sessModels(); m[st.session] = ui.model.value; localStorage.setItem(MODELS, JSON.stringify(m)); };
+    comp.append(ui.mode, ui.attach, pick, ui.input, ui.model, ui.mic, ui.send, ui.stop);
 
     // sessione staccata: al posto della chat un avviso con "Riattacca"
     ui.det = el("div", "cod-detbox"); ui.det.hidden = true;
@@ -478,6 +481,20 @@
     if (!ui.det) return;
     const d = !!(st.session && st.detached.has(st.session));
     ui.det.hidden = !d; [ui.chat, ui.perm, ui.diff, ui.files, ui.comp].forEach((x) => x && x.classList.toggle("cod-hide", d));
+  }
+  /* modello per sessione: ogni sessione ricorda l'ultimo scelto (lo ricorda l'app), le nuove partono dal predefinito */
+  const MODELS = "iris-coding-models";
+  const sessModels = () => JSON.parse(localStorage.getItem(MODELS) || "{}");
+  function renderModels() {
+    if (!ui.model || !settings) return;
+    const c = settings.coding || {}, extra = (c.models || []).filter((m) => m.id && m.model);
+    ui.model.textContent = "";
+    const add = (v, t) => { const o = el("option", null, t); o.value = v; ui.model.append(o); };
+    add("iris", c.model || "brain");
+    extra.forEach((m) => add(m.id, m.name || m.model));
+    ui.model.hidden = !extra.length;
+    const want = (st.session && sessModels()[st.session]) || c.defaultModel || "iris";
+    ui.model.value = [...ui.model.options].some((o) => o.value === want) ? want : "iris";
   }
   function renderMode() {
     const all = st.allowAll;

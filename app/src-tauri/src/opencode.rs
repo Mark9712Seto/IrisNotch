@@ -49,8 +49,19 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     std::fs::write(b.join("VERSION"), VERSION).map_err(|e| e.to_string())
 }
 
-pub fn config_json(c: &Coding) -> Value {
-    json!({
+/// provider di OpenCode per un modello in più: "m" + id
+pub fn provider_id(m: &crate::settings::Model) -> String {
+    format!("m{}", m.safe_id())
+}
+
+/// variabile d'ambiente con la chiave di un modello in più (la chiave non finisce mai nel file di configurazione)
+fn key_env(m: &crate::settings::Model) -> String {
+    format!("IRIS_KEY_{}", m.safe_id().to_uppercase())
+}
+
+/// `with_key`: gli id dei modelli in più che hanno una chiave salvata
+pub fn config_json(c: &Coding, with_key: &[String]) -> Value {
+    let mut v = json!({
         "$schema": "https://opencode.ai/config.json",
         "autoupdate": false,
         "share": "disabled",
@@ -64,7 +75,28 @@ pub fn config_json(c: &Coding) -> Value {
         // contesto condiviso tra le sessioni: OpenCode lo cerca nella cartella del progetto e lo passa a ogni sessione
         "instructions": [crate::coding::CONTEXT_FILE],
         "permission": { "bash": "ask", "edit": "allow" }
-    })
+    });
+    for m in c.models.iter().filter(|m| !m.safe_id().is_empty() && !m.model.is_empty()) {
+        let mut options = json!({ "baseURL": m.url });
+        if with_key.contains(&m.safe_id()) {
+            options["apiKey"] = format!("{{env:{}}}", key_env(m)).into();
+        }
+        v["provider"][provider_id(m)] = json!({
+            "npm": "@ai-sdk/openai-compatible",
+            "name": if m.name.is_empty() { &m.model } else { &m.name },
+            "options": options,
+            "models": { (m.model.clone()): { "name": m.model } }
+        });
+    }
+    v
+}
+
+/// provider e modello per un messaggio: "iris" (o vuoto) = il principale, altrimenti l'id di un modello in più
+pub fn model_ref(c: &Coding, id: &str) -> Option<Value> {
+    if id.is_empty() || id == "iris" {
+        return Some(json!({ "providerID": "iris", "modelID": c.model }));
+    }
+    c.models.iter().find(|m| m.safe_id() == id).map(|m| json!({ "providerID": provider_id(m), "modelID": m.model }))
 }
 
 pub struct Server {
@@ -83,7 +115,8 @@ impl Server {
 
 /// riavviare ferma il lavoro in corso: solo se il processo è morto o è cambiato ciò che finisce nella sua configurazione
 pub fn needs_restart(running: &Coding, wanted: &Coding, alive: bool) -> bool {
-    !alive || running.llama_url != wanted.llama_url || running.model != wanted.model
+    // shortcut: una chiave cambiata da sola non riavvia OpenCode, serve riavviare Iris (o cambiare un modello)
+    !alive || running.llama_url != wanted.llama_url || running.model != wanted.model || running.models != wanted.models
 }
 
 impl Drop for Server {
@@ -111,15 +144,20 @@ fn random_password() -> String {
 }
 
 pub async fn start(app: &AppHandle, c: &Coding) -> Result<Server, String> {
-    start_with(&exe(app), &base(app), c).await
+    let keys: Vec<(String, String)> = c.models.iter().filter_map(|m| crate::settings::get_secret(&format!("coding-{}", m.safe_id())).map(|k| (m.safe_id(), k))).collect();
+    start_keys(&exe(app), &base(app), c, &keys).await
+}
+
+pub async fn start_with(bin: &Path, dir: &Path, c: &Coding) -> Result<Server, String> {
+    start_keys(bin, dir, c, &[]).await
 }
 
 /// avvia `opencode serve` e aspetta che risponda (al massimo 15 s)
-pub async fn start_with(bin: &Path, dir: &Path, c: &Coding) -> Result<Server, String> {
+async fn start_keys(bin: &Path, dir: &Path, c: &Coding, keys: &[(String, String)]) -> Result<Server, String> {
     let port = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let cfg = dir.join("opencode.json");
-    std::fs::write(&cfg, serde_json::to_string_pretty(&config_json(c)).unwrap_or_default()).map_err(|e| e.to_string())?;
+    std::fs::write(&cfg, serde_json::to_string_pretty(&config_json(c, &keys.iter().map(|k| k.0.clone()).collect::<Vec<_>>())).unwrap_or_default()).map_err(|e| e.to_string())?;
     let log = std::fs::File::create(dir.join("serve.log")).map_err(|e| e.to_string())?;
     let password = random_password();
     let mut cmd = Command::new(bin);
@@ -132,6 +170,11 @@ pub async fn start_with(bin: &Path, dir: &Path, c: &Coding) -> Result<Server, St
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(|e| e.to_string())?)
         .stderr(log);
+    for m in &c.models {
+        if let Some((_, k)) = keys.iter().find(|k| k.0 == m.safe_id()) {
+            cmd.env(key_env(m), k);
+        }
+    }
     hide_console(&mut cmd);
     let child = cmd.spawn().map_err(|e| format!("{}: {e}", t("Non riesco ad avviare OpenCode", "Can't start OpenCode")))?;
     let mut server = Server { base: format!("http://127.0.0.1:{port}"), password, coding: c.clone(), child };
@@ -159,11 +202,25 @@ mod tests {
     #[test]
     fn config_has_provider_and_permissions() {
         let c = Coding { llama_url: "http://x:8080/v1".into(), ..Coding::default() };
-        let v = config_json(&c);
+        let v = config_json(&c, &[]);
         assert_eq!(v["provider"]["iris"]["options"]["baseURL"], "http://x:8080/v1");
         assert_eq!(v["model"], "iris/brain");
         assert_eq!(v["permission"]["bash"], "ask");
         assert_eq!(v["permission"]["edit"], "allow");
+    }
+
+    #[test]
+    fn extra_models_and_keys() {
+        use crate::settings::Model;
+        let m = Model { id: "ab1".into(), name: "Grande".into(), url: "https://api.x/v1".into(), model: "big".into() };
+        let c = Coding { models: vec![m, Model { id: "zz".into(), url: "http://l/v1".into(), model: "small".into(), ..Model::default() }], ..Coding::default() };
+        let v = config_json(&c, &["ab1".into()]);
+        assert_eq!(v["provider"]["mab1"]["options"]["apiKey"], "{env:IRIS_KEY_AB1}");
+        assert!(v["provider"]["mzz"]["options"].get("apiKey").is_none());
+        assert_eq!(v["provider"]["mzz"]["models"]["small"]["name"], "small");
+        assert_eq!(model_ref(&c, "ab1").unwrap()["providerID"], "mab1");
+        assert_eq!(model_ref(&c, "").unwrap()["modelID"], "brain");
+        assert!(model_ref(&c, "nope").is_none());
     }
 
     #[test]

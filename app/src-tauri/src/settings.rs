@@ -164,6 +164,23 @@ pub struct Project {
     pub path: String,
 }
 
+/// un modello in più per il Coding (server compatibile OpenAI, locale o con chiave); la chiave sta nel Gestore credenziali come "coding-<id>"
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Model {
+    /// solo lettere e cifre: finisce nel nome del provider e della variabile d'ambiente della chiave
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub model: String,
+}
+
+impl Model {
+    pub fn safe_id(&self) -> String {
+        self.id.chars().filter(|c| c.is_ascii_alphanumeric()).take(24).collect()
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Coding {
@@ -174,11 +191,15 @@ pub struct Coding {
     /// dove proporre le cartelle nuove (vuota = la cartella Documenti)
     pub projects_dir: String,
     pub projects: Vec<Project>,
+    /// modelli in più oltre a quello principale (llama_url + model)
+    pub models: Vec<Model>,
+    /// modello delle sessioni nuove: "iris" (il principale) oppure l'id di uno dei modelli in più
+    pub default_model: String,
 }
 
 impl Default for Coding {
     fn default() -> Self {
-        Self { enabled: false, llama_url: "http://localhost:8080/v1".into(), model: "brain".into(), projects_dir: String::new(), projects: vec![] }
+        Self { enabled: false, llama_url: "http://localhost:8080/v1".into(), model: "brain".into(), projects_dir: String::new(), projects: vec![], models: vec![], default_model: "iris".into() }
     }
 }
 
@@ -189,6 +210,8 @@ pub struct Secrets {
     pub hermes_key: Option<String>,
     pub stt_key: Option<String>,
     pub tts_key: Option<String>,
+    /// chiavi dei modelli Coding in più, per id
+    pub model_keys: Option<std::collections::HashMap<String, String>>,
 }
 
 /// la cartella dei dati porta il nome del programma: su Windows %APPDATA%\Iris Notch
@@ -274,6 +297,9 @@ pub fn for_ui(s: &Settings) -> serde_json::Value {
     v["hasHermesKey"] = get_secret("hermes").is_some().into();
     v["stt"]["hasServerKey"] = get_secret("stt").is_some().into();
     v["tts"]["hasServerKey"] = get_secret("tts").is_some().into();
+    for (i, m) in s.coding.models.iter().enumerate() {
+        v["coding"]["models"][i]["hasKey"] = get_secret(&format!("coding-{}", m.safe_id())).is_some().into();
+    }
     v
 }
 
