@@ -157,12 +157,14 @@
     const b = border(), h = AH + 2 * b, R = bubble() ? h / 2 : Math.round(h * 0.55), ri = Math.max(0, R - b), e = $("eyes").style;
     isl.style.borderRadius = expanded ? (bubble() ? "26px" : "0 0 26px 26px") : bubble() ? `${R}px` : `0 0 ${R}px ${R}px`;
     if (expanded) { e.left = `calc(50% - ${AW / 2}px)`; e.top = "13px"; e.borderRadius = "13px"; } // barra A: occhi al centro, nella tacca restano fermi sullo schermo
-    else { e.left = b + "px"; e.top = b + "px"; e.borderRadius = bubble() ? `${ri}px` : `0 0 ${ri}px ${ri}px`; }
+    // chiusa gli occhi sono già al centro: stessa formula che da aperta, così aprendo e chiudendo non scivolano di lato
+    // (una transizione da "6px" a "50% - 61px" passa per valori sbagliati mentre la larghezza cambia)
+    else { e.left = `calc(50% - ${AW / 2}px)`; e.top = b + "px"; e.borderRadius = bubble() ? `${ri}px` : `0 0 ${ri}px ${ri}px`; }
     // con la scritta ("Sto pensando…") gli occhi scivolano a sinistra: l'occhio sinistro parte a P dal bordo
     // (dentro l'area è a 46 px), la scritta subito dopo i puntini, e a destra resta lo stesso P
     const P = b + 16;
     if (!expanded && isl.classList.contains("active")) e.left = P - 46 + "px";
-    if (!expanded && mini) { e.left = (miniSize().w - AW) / 2 + "px"; isl.style.borderRadius = bubble() ? "24px" : "0 0 24px 24px"; }
+    if (!expanded && mini) { isl.style.borderRadius = bubble() ? "24px" : "0 0 24px 24px"; }
     $("bar").style.height = h + "px"; isl.style.setProperty("--barh", h + "px");
     $("status").style.left = P + 62 + "px"; // spazio tra gli occhi (e i puntini) e la scritta $("status").style.right = "0"; $("status").style.lineHeight = h + "px";
   }
