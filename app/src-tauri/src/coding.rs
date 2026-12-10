@@ -57,6 +57,8 @@ pub struct CodingState {
     pub server: tokio::sync::Mutex<Option<crate::opencode::Server>>,
     /// cartelle di cui stiamo già seguendo gli eventi
     pub following: std::sync::Mutex<HashMap<String, tauri::async_runtime::JoinHandle<()>>>,
+    /// finestre di sessione staccate: etichetta -> sessione che mostrano
+    pub windows: std::sync::Mutex<HashMap<String, String>>,
 }
 
 fn coding_settings(app: &AppHandle) -> crate::settings::Coding {
@@ -475,16 +477,20 @@ pub async fn coding_test_llama(url: String) -> Result<Value, String> {
     Ok(json!({ "ok": true, "models": models }))
 }
 
-/// una sessione staccata in una finestra sua (una per sessione); se c'è già la porta davanti
+/// una sessione staccata in una finestra sua: stile dell'app (barra disegnata da noi) ma si ridimensiona, si riduce
+/// nella barra delle applicazioni, si ingrandisce e si aggancia ai lati. Dentro si cambia progetto e sessione.
+/// Se la sessione è già in una finestra, si porta davanti quella.
 #[tauri::command]
 pub async fn open_coding_window(app: AppHandle, project: Option<String>, session: Option<String>) -> Result<(), String> {
-    // una finestra per sessione: se è già aperta si porta davanti
-    let label = window_label(session.as_deref());
-    if let Some(w) = app.get_webview_window(&label) {
+    let st = app.state::<CodingState>();
+    let open = session.as_ref().and_then(|s| st.windows.lock().unwrap().iter().find(|(_, v)| *v == s).map(|(k, _)| k.clone()));
+    if let Some(w) = open.and_then(|l| app.get_webview_window(&l)) {
         let _ = w.unminimize();
         let _ = w.set_focus();
         return Ok(());
     }
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    let label = format!("coding-{}", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let mut q = Vec::new();
     if let Some(p) = &project {
         q.push(format!("project={}", urlencode(p)));
@@ -499,40 +505,73 @@ pub async fn open_coding_window(app: AppHandle, project: Option<String>, session
     if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
         b = b.additional_browser_args(&args);
     }
-    let w = b.title("Iris · Coding").inner_size(900.0, 680.0).min_inner_size(560.0, 420.0).build().map_err(|e| e.to_string())?;
-    // l'isola mostra "Sessione in finestra" finché la finestra è aperta; chiusa, la sessione torna nell'isola
-    if session.is_some() {
-        let id = label["coding-".len()..].to_string();
-        let _ = app.emit("coding-detached", json!({ "session": id, "on": true }));
-        let h = app.clone();
-        w.on_window_event(move |ev| {
-            if let tauri::WindowEvent::Destroyed = ev {
-                let _ = h.emit("coding-detached", json!({ "session": id, "on": false }));
-            }
-        });
+    // riparte dove e grande come l'ultima chiusa
+    let (x, y, ww, wh) = last_window_rect(&app).unwrap_or((f64::NAN, f64::NAN, 900.0, 680.0));
+    b = b.title("Iris · Coding").decorations(false).resizable(true).inner_size(ww, wh).min_inner_size(420.0, 360.0);
+    if x.is_finite() && y.is_finite() {
+        b = b.position(x, y);
     }
+    let w = b.build().map_err(|e| e.to_string())?;
+    st.windows.lock().unwrap().insert(label.clone(), session.unwrap_or_default());
+    emit_detached(&app);
+    let (h, w2) = (app.clone(), w.clone());
+    w.on_window_event(move |ev| match ev {
+        tauri::WindowEvent::CloseRequested { .. } => save_window_rect(&h, &w2),
+        // chiusa: la sessione torna nell'isola
+        tauri::WindowEvent::Destroyed => {
+            h.state::<CodingState>().windows.lock().unwrap().remove(&label);
+            emit_detached(&h);
+        }
+        _ => {}
+    });
     Ok(())
+}
+
+/// l'isola mostra "Sessione in finestra" (con Riattacca) per le sessioni aperte ora nelle finestre
+fn emit_detached(app: &AppHandle) {
+    let _ = app.emit("coding-detached", json!({ "sessions": coding_detached(app.clone()) }));
+}
+
+fn window_rect_file(app: &AppHandle) -> std::path::PathBuf {
+    crate::settings::data_dir(app).join("coding-window.json")
+}
+
+/// posizione e misura (pixel logici) dell'ultima finestra di sessione chiusa
+fn last_window_rect(app: &AppHandle) -> Option<(f64, f64, f64, f64)> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(window_rect_file(app)).ok()?).ok()?;
+    let r = (v["x"].as_f64()?, v["y"].as_f64()?, v["w"].as_f64()?, v["h"].as_f64()?);
+    // shortcut: non controlla che quel punto sia ancora su uno schermo collegato; se serve, si aggiunge il controllo sui monitor
+    (r.2 >= 300.0 && r.3 >= 200.0).then_some(r)
+}
+
+fn save_window_rect(app: &AppHandle, w: &tauri::WebviewWindow) {
+    if w.is_minimized().unwrap_or(false) || w.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(p), Ok(s), Ok(k)) = (w.outer_position(), w.inner_size(), w.scale_factor()) else { return };
+    let (p, s) = (p.to_logical::<f64>(k), s.to_logical::<f64>(k));
+    let _ = std::fs::write(window_rect_file(app), json!({ "x": p.x, "y": p.y, "w": s.width, "h": s.height }).to_string());
 }
 
 /// sessioni aperte ora in una finestra staccata
 #[tauri::command]
 pub fn coding_detached(app: AppHandle) -> Vec<String> {
-    app.webview_windows().keys().filter_map(|l| l.strip_prefix("coding-").map(String::from)).collect()
+    app.state::<CodingState>().windows.lock().unwrap().values().filter(|s| !s.is_empty()).cloned().collect()
 }
 
-/// riattacca: chiude la finestra della sessione (l'evento "Destroyed" avvisa l'isola)
+/// la finestra dice quale sessione sta mostrando (cambia dalla tendina in alto)
+#[tauri::command]
+pub fn coding_window_session(app: AppHandle, window: tauri::WebviewWindow, session: String) {
+    app.state::<CodingState>().windows.lock().unwrap().insert(window.label().to_string(), session);
+    emit_detached(&app);
+}
+
+/// riattacca: chiude la finestra che mostra quella sessione (l'evento "Destroyed" avvisa l'isola)
 #[tauri::command]
 pub fn coding_reattach(app: AppHandle, session: String) {
-    if let Some(w) = app.get_webview_window(&window_label(Some(&session))) {
+    let label = app.state::<CodingState>().windows.lock().unwrap().iter().find(|(_, v)| **v == session).map(|(k, _)| k.clone());
+    if let Some(w) = label.and_then(|l| app.get_webview_window(&l)) {
         let _ = w.close();
-    }
-}
-
-/// etichetta della finestra: "coding-" e l'id della sessione con solo lettere, cifre, - e _ (le etichette di Tauri non ammettono altro)
-fn window_label(session: Option<&str>) -> String {
-    match session {
-        Some(s) => format!("coding-{}", s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(60).collect::<String>()),
-        None => "coding".into(),
     }
 }
 
@@ -588,13 +627,6 @@ mod tests {
         assert_eq!(super::prompt_parts("", &[json!({ "mime": "text/plain", "url": "data:text/plain;base64,aGk=" })]).unwrap().len(), 1);
         assert!(super::prompt_parts("x", &[json!({ "mime": "image/png", "url": "file:///etc/passwd" })]).is_err());
         assert!(super::prompt_parts("  ", &[]).is_err());
-    }
-
-    #[test]
-    fn window_labels() {
-        assert_eq!(super::window_label(None), "coding");
-        assert_eq!(super::window_label(Some("ses_ab12")), "coding-ses_ab12");
-        assert_eq!(super::window_label(Some("a/b:c")), "coding-abc");
     }
 
     #[test]

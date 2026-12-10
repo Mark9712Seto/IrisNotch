@@ -288,7 +288,8 @@
     onOpencodeInstall: (cb) => listeners["opencode-install"].push(cb),
     // nella demo la "finestra" è una pagina a parte (window.open spesso è bloccato): si torna indietro col pulsante in alto
     codingDetached: async () => [],
-    codingReattach: async (session) => emit("coding-detached", { session, on: false }),
+    codingReattach: async () => emit("coding-detached", { sessions: [] }),
+    codingWindowSession: async () => {},
     onCodingDetached: (cb) => listeners["coding-detached"].push(cb),
     openCodingWindow: async (project, session) => { location.assign("coding.html?" + new URLSearchParams({ project: project || "", session: session || "" })); },
     configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),

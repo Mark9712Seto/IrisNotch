@@ -774,6 +774,7 @@ pub fn run() {
             coding::open_coding_window,
             coding::coding_detached,
             coding::coding_reattach,
+            coding::coding_window_session,
             coding::config_export,
             coding::config_preview,
             coding::config_import

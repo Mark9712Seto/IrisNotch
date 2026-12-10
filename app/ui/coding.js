@@ -49,7 +49,7 @@
     build();
     B().onCodingEvent(onEvent);
     if (!opts0.session && B().onCodingDetached) {
-      B().onCodingDetached(({ session, on }) => { on ? st.detached.add(session) : st.detached.delete(session); renderSessions(); renderDetached(); });
+      B().onCodingDetached(({ sessions }) => { st.detached = new Set(sessions || []); renderSessions(); renderDetached(); });
       B().codingDetached().then((l) => { (l || []).forEach((x) => st.detached.add(x)); renderSessions(); renderDetached(); }).catch(() => {});
     }
     B().onOpencodeInstall((p) => {
@@ -145,7 +145,7 @@
   async function openSession(id, p) {
     if (p) selectProject(p);
     st.session = id; st.allowAll = false; clearChat(); renderSessions(); renderMode(); renderDetached(); renderModels();
-    if (opts0.session) { const s = st.sessions.find((x) => x.id === id); document.title = (s && s.title ? s.title + " · " : "") + "Iris · Coding"; }
+    if (opts0.session) { const s = st.sessions.find((x) => x.id === id); document.title = (s && s.title ? s.title + " · " : "") + "Iris · Coding"; if (B().codingWindowSession) B().codingWindowSession(id).catch(() => {}); }
     const list = await B().codingMessages(st.project.path, id);
     (list || []).forEach((m) => { addMsg(m.info); (m.parts || []).forEach(setPart); });
     renderChat();
@@ -315,6 +315,7 @@
 
   function build() {
     root.textContent = "";
+    if (opts0.session) buildWinBar();
     const side = el("div", "cod-side");
     const head = el("div", "cod-lbl cod-head"); head.append(el("span", null, T("Progetti")));
     const add = el("button", "cod-plus"); add.title = T("Nuovo progetto"); add.append(icon("plus")); head.append(add);
@@ -475,7 +476,33 @@
     });
     paint();
   }
-  const renderSessions = renderProjects;
+  /* finestra staccata: barra in alto con progetto e sessione (si cambiano senza tornare all'isola) e i bottoni della finestra */
+  function buildWinBar() {
+    const bar = el("div", "cwin-bar"); bar.setAttribute("data-tauri-drag-region", "");
+    ui.wProj = el("select", "cod-model cwin-sel"); ui.wProj.title = T("Progetto");
+    ui.wSess = el("select", "cod-model cwin-sel"); ui.wSess.title = T("Sessione");
+    ui.wProj.onchange = () => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === ui.wProj.value); if (p) openProject(p); };
+    ui.wSess.onchange = () => { if (ui.wSess.value === "__new") newSession(); else openSession(ui.wSess.value); };
+    const sp = el("div", "cwin-fill"); sp.setAttribute("data-tauri-drag-region", "");
+    bar.append(icon("code"), ui.wProj, ui.wSess, sp);
+    const win = window.__TAURI__ && window.__TAURI__.window.getCurrentWindow();
+    [["min", T("Riduci a icona"), () => win.minimize()], ["max", T("Ingrandisci"), () => win.toggleMaximize()], ["x", T("Chiudi (torna nell'isola)"), () => win.close()]].forEach(([i, t, f]) => {
+      const b = el("button", "ic cwin-b" + (i === "x" ? " close" : "")); b.title = t; b.append(icon(i)); b.onclick = () => win ? f() : history.back(); bar.append(b);
+    });
+    root.parentNode.insertBefore(bar, root);
+    if (Iris.paintIcons) Iris.paintIcons(bar);
+  }
+  function renderWinBar() {
+    if (!ui.wProj) return;
+    const opt = (sel, v, t) => { const o = el("option", null, t); o.value = v; sel.append(o); };
+    ui.wProj.textContent = ""; ((settings && settings.coding.projects) || []).forEach((p) => opt(ui.wProj, p.path, p.name));
+    ui.wProj.value = st.project ? st.project.path : "";
+    ui.wSess.textContent = ""; const pp = pins();
+    [...st.sessions.filter((s) => pp.has(s.id)), ...st.sessions.filter((s) => !pp.has(s.id))].forEach((s) => opt(ui.wSess, s.id, (pp.has(s.id) ? "📌 " : "") + (s.title || T("Senza titolo"))));
+    opt(ui.wSess, "__new", "+ " + T("Nuova sessione"));
+    ui.wSess.value = st.session || "__new";
+  }
+  function renderSessions() { renderProjects(); renderWinBar(); }
 
   function renderDetached() {
     if (!ui.det) return;
