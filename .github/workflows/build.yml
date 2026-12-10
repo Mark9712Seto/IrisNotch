@@ -76,8 +76,17 @@ jobs:
           install_runtime: true
           cache: true
           stripdown: true
+      # whisper è compilato con Vulkan: senza vulkan-1.dll l'exe non parte nemmeno (PC o VM senza driver video).
+      # Il loader Vulkan (Apache-2.0) va accanto all'exe; senza driver whisper passa alla CPU.
+      - name: Loader Vulkan accanto all'exe
+        shell: pwsh
+        run: |
+          $dll = @("$env:VULKAN_SDK\Bin\vulkan-1.dll", "$env:SystemRoot\System32\vulkan-1.dll") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $dll) { throw "vulkan-1.dll non trovata" }
+          Copy-Item $dll src-tauri\vulkan-1.dll
+          Write-Host "vulkan-1.dll da $dll"
       - run: npm ci
-      - run: npx tauri build
+      - run: npx tauri build --config src-tauri/tauri.vulkan.conf.json
       - uses: actions/upload-artifact@v4
         with:
           name: Iris-Notch-Windows

@@ -6,6 +6,7 @@ Iris Notch is built on these projects, each under its own license. Their license
 |---|---|---|
 | [Tauri](https://tauri.app) and plugins | desktop app framework | MIT / Apache-2.0 |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) via [whisper-rs](https://github.com/tazz4843/whisper-rs) | local speech-to-text | MIT / Unlicense |
+| [Vulkan Loader](https://github.com/KhronosGroup/Vulkan-Loader) (`vulkan-1.dll`, shipped next to the program) | lets whisper.cpp use the GPU, and lets Iris start on PCs without a Vulkan driver | Apache-2.0 |
 | Whisper models (OpenAI, ggml conversion) | downloaded on request | MIT |
 | [Piper](https://github.com/rhasspy/piper) (with espeak-ng and ONNX Runtime, bundled in its release) | local text-to-speech, downloaded on request | MIT (espeak-ng: GPL-3.0, ONNX Runtime: MIT) |
 | Piper voices `it_IT-paola-medium`, `it_IT-riccardo-x_low` ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) | Italian voices, downloaded on request | see each voice's `MODEL_CARD` |

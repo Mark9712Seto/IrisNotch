@@ -10,6 +10,10 @@
 - **Asks before it acts:** every session starts on "Ask first": commands in the terminal need your OK (the eyes turn red), file edits inside the project are allowed. "Allow all", under the chat, only lasts for the open session and is never saved.
 - **Export / import settings:** Settings → Configuration saves everything to `iris-config.json` in Downloads. API keys go in only if you tick the box; projects too, and when you import Iris asks where each project folder is on that PC.
 
+## v0.2.3 — 2026-12-09
+
+- **Fix: Iris didn't start on PCs without a video driver** (for example virtual machines): Windows reported `vulkan-1.dll was not found`. The installer now ships the Vulkan loader next to the program; without a GPU driver, local speech-to-text runs on the CPU.
+
 ## v0.2.2 — 2026-10-05
 
 - **Compact voice:** with the island closed, hold the shortcut and talk without opening the chat. The notch stretches just enough to show what it heard: Enter (or a tap of the shortcut) sends, Esc cancels, hold it again to redo. Approvals are asked right in the notch (Enter allows once, Esc denies, long commands scroll with the mouse wheel), and the reply shows up there too. Click the eyes to open the full chat. On by default; it can be turned off in Speech to text.
@@ -52,6 +56,9 @@ First public release: the notch and the bubble, chat and sessions with Hermes, a
 - **Nel notch o in finestra:** in alto il selettore Chat / Coding; in Coding l'isola si apre più larga, con progetti, chat, richieste di permesso e i file modificati con il loro diff. ⧉ apre la stessa sessione in una finestra completa, con il diff accanto alla chat e la scheda Anteprima per le app web (`http://localhost:…`).
 - **Chiede prima di agire:** ogni sessione parte da «Chiedi prima»: i comandi nel terminale vogliono il tuo via libera (gli occhi diventano rossi), le modifiche ai file dentro il progetto sono libere. «Consenti tutto», sotto la chat, vale solo per la sessione aperta e non viene mai salvato.
 - **Esporta / importa le impostazioni:** Impostazioni → Configurazione salva tutto in `iris-config.json` nella cartella Download. Le chiavi API ci finiscono solo se spunti la casella; anche i progetti, e all'importazione Iris chiede dov'è la cartella di ogni progetto su quel PC.
+### v0.2.3 — 09/12/2026
+
+- **Correzione: Iris non partiva sui PC senza driver video** (per esempio le macchine virtuali): Windows diceva `vulkan-1.dll was not found`. Ora l'installer mette il loader Vulkan accanto al programma; senza driver della scheda video, la trascrizione vocale locale usa la CPU.
 
 ### v0.2.2 — 05/10/2026
 
