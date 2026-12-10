@@ -279,9 +279,9 @@
   function build() {
     root.textContent = "";
     const side = el("div", "cod-side");
-    side.append(el("div", "cod-lbl", T("Progetti")));
-    ui.projects = el("div", "cod-list"); side.append(ui.projects);
-    const add = el("button", "cod-add", "+ " + T("Nuovo progetto"));
+    const head = el("div", "cod-lbl cod-head"); head.append(el("span", null, T("Progetti")));
+    const add = el("button", "cod-plus"); add.title = T("Nuovo progetto"); add.append(icon("plus")); head.append(add);
+    side.append(head);
     ui.addRow = el("div", "cod-addrow"); ui.addRow.hidden = true;
     ui.addPath = el("input"); ui.addPath.placeholder = T("Nome, oppure percorso di una cartella");
     const ok = el("button", "btn sm ok", T("Crea"));
@@ -294,7 +294,8 @@
     };
     ok.onclick = addProject; ui.addPath.oninput = () => { ui.addHint.classList.remove("err"); hint(); };
     ui.addPath.onkeydown = (e) => { if (e.key === "Enter") addProject(); if (e.key === "Escape") ui.addRow.hidden = true; };
-    side.append(add, ui.addRow);
+    ui.projects = el("div", "cod-list");
+    side.append(ui.addRow, ui.projects);
 
     const main = el("div", "cod-main");
     ui.banner = el("div", "cod-banner"); ui.banner.hidden = true;
@@ -346,6 +347,29 @@
     b.onclick = onclick; return b;
   }
 
+  // bottone che chiede conferma: il primo clic lo trasforma in una spunta rossa, il secondo (entro 3 secondi) esegue
+  function confirmBtn(btn, iconName, title, action) {
+    const reset = () => { btn.classList.remove("sure"); btn.textContent = ""; btn.append(icon(iconName)); btn.title = title; paint(); };
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (!btn.classList.contains("sure")) {
+        btn.classList.add("sure"); btn.textContent = ""; btn.append(icon("check")); btn.title = T("Clicca di nuovo per confermare"); paint();
+        btn._t = setTimeout(reset, 3000);
+        return;
+      }
+      clearTimeout(btn._t); action();
+    };
+    reset();
+    return btn;
+  }
+  // sessioni fissate in alto: le ricorda l'app (OpenCode non ha il "fissa"), uguali nell'isola e nella finestra
+  const PINS = "iris-coding-pins";
+  const pins = () => new Set(JSON.parse(localStorage.getItem(PINS) || "[]"));
+  function togglePin(s) {
+    const p = pins(); p.has(s.id) ? p.delete(s.id) : p.add(s.id);
+    localStorage.setItem(PINS, JSON.stringify([...p])); renderSessions();
+  }
+
   // nella riga si modifica solo il nome, al suo posto
   function editTitle(row, s, done) {
     const inp = el("input", "cod-ren"); inp.value = s.title || ""; inp.maxLength = 120;
@@ -358,20 +382,14 @@
   function sessionRow(p, s) {
     const row = el("div", "cod-srow");
     const b = item(s.title || T("Senza titolo"), null, s.id === st.session, () => openSession(s.id, p));
+    const pinned = pins().has(s.id);
+    if (pinned) row.classList.add("pinned");
+    const pin = el("button", "cod-x pin" + (pinned ? " on" : "")); pin.title = pinned ? T("Togli dalle fissate") : T("Fissa in alto"); pin.append(icon("pin"));
+    pin.onclick = (e) => { e.stopPropagation(); togglePin(s); };
     const ren = el("button", "cod-x ren"); ren.title = T("Rinomina"); ren.append(icon("edit"));
     ren.onclick = (e) => { e.stopPropagation(); editTitle(row, s, (v) => renameSession(p, s, v)); };
-    // elimina: il primo clic trasforma il cestino in una spunta, il secondo conferma (entro 3 secondi)
-    const del = el("button", "cod-x"); del.title = T("Elimina"); del.append(icon("trash"));
-    del.onclick = (e) => {
-      e.stopPropagation();
-      if (!del.classList.contains("sure")) {
-        del.classList.add("sure"); del.textContent = ""; del.append(icon("check")); del.title = T("Clicca di nuovo per eliminare (non si può annullare)"); paint();
-        del._t = setTimeout(() => { del.classList.remove("sure"); del.textContent = ""; del.append(icon("trash")); del.title = T("Elimina"); paint(); }, 3000);
-        return;
-      }
-      clearTimeout(del._t); deleteSession(p, s);
-    };
-    row.append(b, ren, del);
+    const del = confirmBtn(el("button", "cod-x"), "trash", T("Elimina (non si può annullare)"), () => deleteSession(p, s));
+    row.append(b, pin, ren, del);
     return row;
   }
 
@@ -389,13 +407,13 @@
       const txt = el("span", "cod-pt"); txt.append(el("b", null, p.name), el("small", null, p.path));
       b.append(icon("right"), txt);
       b.onclick = () => toggleProject(p);
-      const del = el("button", "cod-x"); del.title = T("Togli dall'elenco (la cartella resta sul disco)"); del.append(icon("x"));
-      del.onclick = (e) => { e.stopPropagation(); removeProject(p); };
+      const del = confirmBtn(el("button", "cod-x"), "x", T("Togli dall'elenco (la cartella resta sul disco)"), () => removeProject(p));
       row.append(b, del); ui.projects.append(row);
       if (!open) return;
       const sub = el("div", "cod-sess");
       const list = st.sessBy.get(p.path) || [], f = st.folderBy.get(p.path);
-      list.forEach((s) => sub.append(sessionRow(p, s)));
+      const pp = pins();
+      [...list.filter((s) => pp.has(s.id)), ...list.filter((s) => !pp.has(s.id))].forEach((s) => sub.append(sessionRow(p, s)));
       if (f && !f.ok) sub.append(el("div", "cod-empty", f.error || T("Cartella non trovata")));
       else if (!list.length && f && f.ok) sub.append(el("div", "cod-empty", T("Ancora nessuna sessione.")));
       const ns = el("button", "cod-add", "+ " + T("Nuova sessione")); ns.onclick = () => newSession(p); ns.disabled = !(f && f.ok && st.ready);

@@ -409,8 +409,13 @@ input.keycap.rec{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in sr
 .cod-sess .cod-add{margin-top:2px;padding:5px 8px;font-size:12px}
 /* sessione: nome, poi rinomina ed elimina al passaggio del mouse */
 .cod-srow{position:relative;display:flex}
-.cod-srow .cod-item{flex:1;min-width:0;padding-right:52px}
-.cod-srow .cod-x.ren{right:28px}
+.cod-srow .cod-item{flex:1;min-width:0;padding-right:76px}
+.cod-srow .cod-x.ren{right:28px}.cod-srow .cod-x.pin{right:52px}
+.cod-srow .cod-x.pin:hover,.cod-srow .cod-x.pin.on{color:var(--accent)}.cod-srow.pinned .cod-x.pin{opacity:1}
+.cod-srow:not(:hover) .cod-item{padding-right:28px}.cod-srow.pinned:not(:hover) .cod-x.pin{right:4px}
+.cod-head{display:flex;align-items:center;justify-content:space-between}
+.cod-plus{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+.cod-plus i{width:14px;height:14px}.cod-plus:hover{background:#23273a;color:var(--fg)}
 .cod-srow:hover .cod-x,.cod-x.sure{opacity:1}.cod-srow .cod-x.ren:hover{color:var(--fg)}
 .cod-x.sure{color:#f87171}
 .cod-ren{font-size:12.5px;padding:5px 8px;border-radius:9px;border:0;background:#12141d;color:var(--fg);box-shadow:inset 0 0 0 1px var(--accent);outline:none}
