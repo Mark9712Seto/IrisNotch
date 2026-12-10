@@ -264,15 +264,17 @@
     await B().codingReply(st.project.path, p.id, reply).catch(showErr);
   }
 
+  /* microfono come in Chat: un clic e registra, un altro clic e trascrive nel campo (poi Invio manda); Esc annulla */
   let recording = false;
-  async function mic(down) {
-    if (down && !recording) { recording = true; ui.mic.classList.add("on"); B().startRecording().catch((e) => { recording = false; ui.mic.classList.remove("on"); showErr(e); }); }
-    if (!down && recording) {
-      recording = false; ui.mic.classList.remove("on");
-      try { const r = await B().stopRecording(); if (r && r.text) ui.input.value = (ui.input.value ? ui.input.value + " " : "") + r.text.trim(); ui.input.focus(); }
-      catch (e) { showErr(e); }
-    }
+  const recUi = (on) => { recording = on; ui.mic.classList.toggle("on", on); ui.mic.classList.toggle("rec", on); ui.mic.title = on ? T("Clic per fermare e trascrivere · Esc annulla") : T("Clic e parla"); };
+  async function mic() {
+    if (!recording) { recUi(true); B().startRecording().catch((e) => { recUi(false); showErr(e); }); return; }
+    recUi(false); ui.mic.disabled = true;
+    try { const r = await B().stopRecording(); if (r && r.text) ui.input.value = (ui.input.value ? ui.input.value + " " : "") + r.text.trim(); ui.input.focus(); }
+    catch (e) { showErr(e); }
+    finally { ui.mic.disabled = false; }
   }
+  function micCancel() { if (!recording) return; recUi(false); B().cancelRecording().catch(() => {}); }
 
   /* ---------- disegno ---------- */
 
@@ -308,8 +310,9 @@
     ui.mode.onclick = () => { st.allowAll = !st.allowAll; renderMode(); if (st.allowAll && st.permission) answer("once"); };
     ui.input = el("textarea"); ui.input.rows = 1; ui.input.placeholder = T("Scrivi cosa deve fare nel progetto…");
     ui.input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
-    ui.mic = el("button", "ic mic"); ui.mic.title = T("Premi e parla"); ui.mic.append(icon("mic"));
-    ui.mic.onpointerdown = () => mic(true); ui.mic.onpointerup = () => mic(false); ui.mic.onpointerleave = () => mic(false);
+    ui.mic = el("button", "ic mic"); ui.mic.title = T("Clic e parla"); ui.mic.append(icon("mic"));
+    ui.mic.onclick = mic;
+    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && recording) { e.stopPropagation(); micCancel(); } }, true);
     ui.send = el("button", "ic send"); ui.send.title = T("Invia"); ui.send.append(icon("send")); ui.send.onclick = send;
     ui.stop = el("button", "ic send"); ui.stop.title = T("Ferma"); ui.stop.append(icon("stop")); ui.stop.hidden = true;
     ui.stop.onclick = () => B().codingAbort(st.project.path, st.session).catch(showErr);

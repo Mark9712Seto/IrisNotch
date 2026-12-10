@@ -8,7 +8,7 @@
     // barra, chat, menu
     "Sessioni": "Sessions", "Nuova conversazione": "New conversation", "Tieni aperta": "Keep open", "Altro": "More", "Impostazioni": "Settings",
     "Fissate": "Pinned", "Dall'isola": "From the island", "Altre sessioni": "Other sessions", "Cerca nelle sessioni…": "Search sessions…",
-    "Risposte a voce": "Spoken replies", "Scrivi a Iris…": "Write to Iris…", "Premi e parla": "Push to talk", "Invia": "Send", "Ferma": "Stop",
+    "Risposte a voce": "Spoken replies", "Scrivi a Iris…": "Write to Iris…", "Premi e parla": "Push to talk", "Clic e parla": "Click and talk", "Clic per fermare e trascrivere · Esc annulla": "Click to stop and transcribe · Esc cancels", "Invia": "Send", "Ferma": "Stop",
     "Risposte a voce: attive": "Spoken replies: on", "Risposte a voce: spente": "Spoken replies: off",
     "Ti ascolto…": "Listening…", "Trascrivo…": "Transcribing…", "Sto pensando…": "Thinking…", "Uso uno strumento…": "Using a tool…",
     "Rispondo…": "Replying…", "Mi serve il via libera": "I need your OK", "Fatto": "Done", "Qualcosa è andato storto": "Something went wrong",
