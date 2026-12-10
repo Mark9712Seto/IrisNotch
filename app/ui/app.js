@@ -241,7 +241,7 @@
     if (e.button !== 0) return;
     const onEyes = $("eyes").contains(e.target);
     // da aperta si prende dalla barra in alto (occhi compresi: la barra sta sopra di loro), non da bottoni e menu
-    const onBar = expanded && $("bar").contains(e.target) && !e.target.closest("button, input, textarea, .opt-menu");
+    const onBar = expanded && $("bar").contains(e.target) && !e.target.closest("button, input, textarea");
     if (expanded && !onEyes && !onBar) return;
     const d = (drag = { on: false, onEyes, onBar, inMini: $("mini").contains(e.target), sx: e.clientX, sy: e.clientY });
     try { isl.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1484,9 +1484,6 @@
   function codTitle() { const p = Iris.coding.current(); $("codTitleTxt").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Coding"; }
   document.addEventListener("iris-coding-project", codTitle);
   // menu ⋯: nuova conversazione, apri in finestra, impostazioni; si chiude scegliendo o cliccando altrove
-  $("optBtn").onclick = (e) => { e.stopPropagation(); $("optMenu").classList.toggle("show"); };
-  $("optMenu").addEventListener("click", () => $("optMenu").classList.remove("show"));
-  document.addEventListener("pointerdown", (e) => { if (!$("optMenu").contains(e.target) && e.target !== $("optBtn") && !$("optBtn").contains(e.target)) $("optMenu").classList.remove("show"); });
   // stacca solo la sessione aperta in una finestra sua (una finestra per sessione)
   $("popBtn").onclick = () => { const s = Iris.coding.session(); if (s) B.openCodingWindow(Iris.coding.current(), s).catch((e) => B.log("errore", e)); };
   /* permesso chiesto dall'agente Coding: a isola chiusa si chiede nella tacca allungata (Sì / No), come in Chat;
