@@ -120,8 +120,8 @@
     }
     return { x: cl(cx - w / 2, 0, scr.w - w), y: 0, w, h };
   }
-  function expandedRect() {
-    const c = collapsedRect(), w = Math.min(EXP.w, scr.w), h = Math.min(EXP.h, scr.wh - 16);
+  function expandedRect(E = EXP) {
+    const c = collapsedRect(), w = Math.min(E.w, scr.w), h = Math.min(E.h, scr.wh - 16);
     if (bubble()) {
       // si apre verso il lato dove c'è più spazio, partendo dall'angolo della bolla
       const left = c.x + c.w / 2 < scr.w / 2, up = c.y + c.h / 2 < scr.wy + scr.wh / 2;
@@ -176,7 +176,10 @@
     const t = expanded ? expandedRect() : collapsedRect();
     cur = t;
     if (!Iris.isTauri) { win = { x: 0, y: 0 }; setIsland(t, anim); return; }
-    const w = winFor(union(collapsedRect(), expandedRect()));
+    // la finestra copre già anche l'isola Coding: passando Chat ↔ Coding non si ridimensiona e l'isola si anima
+    let all = union(collapsedRect(), expandedRect(EXP_CHAT));
+    if (settings.coding && settings.coding.enabled) all = union(all, expandedRect(EXP_CODING));
+    const w = winFor(all);
     const moved = w.x !== win.x || w.y !== win.y || w.w !== win.w || w.h !== win.h;
     if (moved) { await setWin(w); setIsland(t, false); } else setIsland(t, anim);
   }
@@ -1422,13 +1425,19 @@
   let codingMounted = false;
   function setMode(m) {
     const coding = m === "coding";
-    isl.classList.toggle("coding-mode", coding);
-    EXP = coding ? EXP_CODING : EXP_CHAT;
     $("modeTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-    $("popBtn").hidden = !coding;
-    codTitle();
-    if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
-    if (expanded) place(true);
+    if (coding === isl.classList.contains("coding-mode")) return;
+    const apply = () => {
+      isl.classList.toggle("coding-mode", coding);
+      EXP = coding ? EXP_CODING : EXP_CHAT;
+      $("popBtn").hidden = !coding;
+      codTitle();
+      if (coding && !codingMounted) { codingMounted = true; Iris.coding.mount($("codingPane"), { layout: "compact" }); }
+    };
+    if (!expanded) return apply();
+    // il contenuto sfuma, l'isola cambia misura (transizione CSS), poi il contenuto nuovo riappare
+    isl.classList.add("mode-anim");
+    setTimeout(() => { apply(); place(true); setTimeout(() => isl.classList.remove("mode-anim"), 380); }, 130);
   }
   function renderCodingToggle() {
     const on = !!(settings.coding && settings.coding.enabled);

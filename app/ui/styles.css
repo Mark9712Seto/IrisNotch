@@ -86,6 +86,8 @@ body.demo .demo-bar{display:flex;position:fixed;left:50%;bottom:16px;transform:t
 
 .body{position:absolute;top:52px;left:0;right:0;bottom:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .2s}
 .island.expanded .body{opacity:1;pointer-events:auto;transition:opacity .25s .12s}
+.island.expanded.mode-anim .body,.island.expanded.mode-anim .head .hl{opacity:0;transition:opacity .12s}
+.head .hl{transition:opacity .25s}
 
 /* menu sessioni */
 .menu{position:absolute;top:2px;left:10px;right:10px;z-index:5;background:#0f1018;border:1px solid var(--line);border-radius:14px;padding:6px;max-height:420px;overflow:auto;
