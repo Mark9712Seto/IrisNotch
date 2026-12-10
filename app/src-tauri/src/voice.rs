@@ -25,7 +25,8 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    pub fn start(app: AppHandle) -> Result<Self, String> {
+    /// `levels`: manda il livello del microfono agli occhi (no per l'ascolto della parola di attivazione)
+    pub fn start(app: AppHandle, levels: bool) -> Result<Self, String> {
         let samples = Arc::new(Mutex::new(Vec::<f32>::new()));
         let rate = Arc::new(Mutex::new(16000u32));
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
@@ -106,13 +107,17 @@ impl Recorder {
                         let tail = &b[b.len().saturating_sub(win)..];
                         let rms = (tail.iter().map(|v| v * v).sum::<f32>() / tail.len().max(1) as f32).sqrt();
                         drop(b);
-                        let _ = app.emit("mic-level", (rms * 9.0).min(1.0));
+                        if levels {
+                            let _ = app.emit("mic-level", (rms * 9.0).min(1.0));
+                        }
                     }
                     _ => break,
                 }
             }
             drop(stream);
-            let _ = app.emit("mic-level", 0.0f32);
+            if levels {
+                let _ = app.emit("mic-level", 0.0f32);
+            }
             Ok(())
         });
         match ready_rx.recv_timeout(Duration::from_secs(5)) {
@@ -120,6 +125,13 @@ impl Recorder {
             Ok(Err(e)) => Err(e),
             Err(_) => Err(crate::settings::t("Il microfono non risponde", "The microphone isn't responding")),
         }
+    }
+
+    /// l'audio arrivato dall'ultima volta, a 16 kHz mono, senza fermare la registrazione
+    pub fn take(&self) -> Vec<f32> {
+        let rate = *self.rate.lock().unwrap();
+        let s = std::mem::take(&mut *self.samples.lock().unwrap());
+        resample(&s, rate, 16000)
     }
 
     /// ferma e restituisce l'audio a 16 kHz mono

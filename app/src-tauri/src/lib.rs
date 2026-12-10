@@ -10,6 +10,7 @@ mod settings;
 mod tts;
 mod tts_local;
 mod voice;
+mod wake;
 
 use base64::Engine;
 use hermes::Hermes;
@@ -171,7 +172,8 @@ fn start_recording(app: AppHandle, st: State<AppState>) -> Result<(), String> {
     if rec.is_some() {
         return Ok(());
     }
-    *rec = Some(voice::Recorder::start(app)?);
+    wake::pause(true);
+    *rec = Some(voice::Recorder::start(app, true)?);
     Ok(())
 }
 
@@ -180,27 +182,34 @@ fn cancel_recording(st: State<AppState>) {
     if let Some(r) = st.recorder.lock().unwrap().take() {
         let _ = r.stop();
     }
+    wake::pause(false);
 }
 
 #[tauri::command]
 async fn stop_recording(app: AppHandle, st: State<'_, AppState>) -> Result<Value, String> {
     let rec = st.recorder.lock().unwrap().take().ok_or("Non stavo registrando")?;
     let audio = tauri::async_runtime::spawn_blocking(move || rec.stop()).await.map_err(|e| e.to_string())?;
+    wake::pause(false);
     if audio.len() < 16000 / 4 {
         return Err(crate::settings::t("Registrazione troppo corta", "Recording too short"));
     }
     let stt = st.settings.lock().unwrap().stt.clone();
     let t0 = std::time::Instant::now();
-    let text = if stt.mode == "server" {
+    let text = transcribe_audio(&app, stt, audio).await?;
+    Ok(json!({ "text": text, "ms": t0.elapsed().as_millis() as u64 }))
+}
+
+/// trascrive con il motore scelto (Whisper sul PC o server); usata anche dalla parola di attivazione
+pub(crate) async fn transcribe_audio(app: &AppHandle, stt: settings::Stt, audio: Vec<f32>) -> Result<String, String> {
+    Ok(if stt.mode == "server" {
         voice::transcribe_server(&stt.server_type, &stt.server_url, settings::get_secret("stt"), &stt.language, &audio).await?
     } else {
-        let path = voice::model_path(&app, &stt.model);
+        let path = voice::model_path(app, &stt.model);
         let (model, lang) = (stt.model.clone(), stt.language.clone());
         tauri::async_runtime::spawn_blocking(move || voice::transcribe_local(path, &model, &lang, &audio))
             .await
             .map_err(|e| e.to_string())??
-    };
-    Ok(json!({ "text": text, "ms": t0.elapsed().as_millis() as u64 }))
+    })
 }
 
 #[tauri::command]
@@ -668,6 +677,7 @@ pub fn run() {
             app.manage(coding::CodingState::default());
             app.manage(AppState { settings: Mutex::new(s), recorder: Mutex::new(None), shortcuts: Mutex::new((None, None)), voice_keys: Mutex::new(None) });
             register_shortcuts(app.handle());
+            wake::spawn(app.handle().clone());
 
             // icona nell'area di notifica: è l'unico modo di chiudere il programma (non sta nella barra delle applicazioni)
             let (t_open, t_quit) = tray_texts();

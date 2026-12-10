@@ -753,6 +753,8 @@
     setProject: (path) => { const p = ((settings && settings.coding.projects) || []).find((x) => x.path === path); if (p) openProject(p); },
     current: () => (st.project ? st.project.path : null),
     session: () => st.session,
+    // testo dalla parola di attivazione: nel campo, e parte subito se in Impostazioni c'è "Invia subito"
+    prompt: (text, go) => { if (!ui.input) return; ui.input.value = text; if (go) send(); else ui.input.focus(); },
     busy: false,
   };
 })();

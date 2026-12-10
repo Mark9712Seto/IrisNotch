@@ -4,7 +4,7 @@
   const Iris = (window.Iris = window.Iris || {});
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const now = () => Date.now() / 1000;
-  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [], "coding-detached": [] };
+  const listeners = { "hermes-event": [], "mic-level": [], ptt: [], "open-island": [], "model-progress": [], "tts-install": [], "coding-event": [], "opencode-install": [], "coding-detached": [], wake: [] };
   const emit = (name, p) => listeners[name].forEach((cb) => cb(p));
   // lingua della demo: ?lang=en|it nell'indirizzo, poi l'ultima scelta, poi quella del browser
   const LANG = (() => {
@@ -293,6 +293,8 @@
     codingDetached: async () => [],
     codingWindowSession: async () => {},
     onCodingDetached: (cb) => listeners["coding-detached"].push(cb),
+    onWake: (cb) => listeners.wake.push(cb),
+    wake: (p) => emit("wake", p), // solo demo: simula la parola di attivazione
     openCodingWindow: async (project, session) => { location.assign("coding.html?" + new URLSearchParams({ project: project || "", session: session || "" })); },
     configExport: async () => ({ path: "C:\\Users\\demo\\Downloads\\iris-config.json" }),
     configPreview: async (text) => { const f = JSON.parse(text); if (f.version !== 1 || f.app !== "iris-notch") throw new Error(L("File non valido", "Invalid file")); return { hermesUrl: f.settings.hermesUrl, llamaUrl: f.settings.coding && f.settings.coding.llamaUrl, keys: Object.keys(f.secrets || {}).length, projects: f.projects || [] }; },

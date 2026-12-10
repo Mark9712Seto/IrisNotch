@@ -1145,7 +1145,7 @@
     seg("sSttMode", s.stt.mode, (v) => (s.stt.mode = v));
     $("sModel").value = s.stt.model; $("sUnload").value = String(s.stt.unloadMinutes);
     $("sSttType").value = s.stt.serverType; $("sSttUrl").value = s.stt.serverUrl || ""; $("sSttKey").value = ""; $("sSttKey").placeholder = s.stt.hasServerKey ? T("•••••••• salvata") : "";
-    $("sNoPreview").checked = !!s.stt.sendWithoutPreview; $("sCompact").checked = s.stt.compact !== false;
+    $("sNoPreview").checked = !!s.stt.sendWithoutPreview; $("sCompact").checked = s.stt.compact !== false; $("sWake").checked = !!s.stt.wake;
     $("sTtsAuto").checked = !!s.tts.auto; $("sChime").checked = !!s.tts.chime;
     seg("sTtsEngine", s.tts.engine, (v) => { s.tts.engine = v; if (v === "local") refreshLocal(); });
     $("lUnload").value = String(s.tts.unloadMinutes != null ? s.tts.unloadMinutes : 10);
@@ -1180,7 +1180,7 @@
     s.hermesUrl = $("sUrl").value.trim().replace(/\/+$/, "");
     s.stt.model = $("sModel").value; s.stt.unloadMinutes = +$("sUnload").value;
     s.stt.serverType = $("sSttType").value; s.stt.serverUrl = $("sSttUrl").value.trim().replace(/\/+$/, "");
-    s.stt.sendWithoutPreview = $("sNoPreview").checked; s.stt.compact = $("sCompact").checked;
+    s.stt.sendWithoutPreview = $("sNoPreview").checked; s.stt.compact = $("sCompact").checked; s.stt.wake = $("sWake").checked;
     s.tts.auto = $("sTtsAuto").checked; s.tts.chime = $("sChime").checked; s.tts.voice = $("sVoice").value;
     s.tts.serverUrl = $("sTtsUrl").value.trim().replace(/\/+$/, ""); s.tts.serverVoice = $("sTtsVoice").value.trim(); s.tts.rate = +$("sRate").value;
     if ($("lVoice").value) s.tts.localVoice = $("lVoice").value;
@@ -1501,6 +1501,24 @@
     if (on) { codingAp = false; setMode("coding"); setState("approval"); expand(); return; }
     if (codingAp) { codingAp = false; if (miniAp()) hideMini(); }
     if (isl.dataset.state === "approval") setState(Iris.coding.busy ? "thinking" : "idle");
+  });
+  /* parola di attivazione ("Iris…"): ascolta il programma; qui si mostra e si manda alla sezione giusta.
+     "Iris, coding …" va al Coding, "Iris, chat …" alla Chat, altrimenti alla sezione aperta in quel momento */
+  if (B.onWake) B.onWake((w) => {
+    const busyVoice = voiceMode && voiceMode !== "wake";
+    if (w.phase === "listening") { if (run || busyVoice) return; Iris.tts.stop(); voiceMode = "wake"; setState("listening", T("Ti ascolto…")); return; }
+    if (voiceMode === "wake") { voiceMode = null; setState("idle"); }
+    const text = (w.text || "").trim();
+    if (w.phase !== "command" || !text || busyVoice) return;
+    const coding = !!(settings.coding && settings.coding.enabled) && (w.target === "coding" || (w.target === "auto" && isl.classList.contains("coding-mode")));
+    const go = !!settings.stt.sendWithoutPreview;
+    if (coding) { setMode("coding"); expand(); return Iris.coding.prompt(text, go); }
+    setMode("chat");
+    if (run) return;
+    if (!expanded && settings.stt.compact !== false) return miniPreview(text, go);
+    expand();
+    if (go) return send(text);
+    $("input").value = text; autoGrow(); $("input").focus();
   });
   // gli occhi seguono anche il lavoro dell'agente Coding (pensa, usa uno strumento, scrive), come in Chat
   Iris.coding.onActivity((s, tool) => {

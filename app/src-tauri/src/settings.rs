@@ -24,6 +24,8 @@ pub struct Stt {
     pub send_without_preview: bool,
     /// voce compatta: con l'isola chiusa la scorciatoia "premi e parla" usa solo la tacca, senza aprire la chat
     pub compact: bool,
+    /// parola di attivazione: "Iris…" senza toccare niente (spenta di serie)
+    pub wake: bool,
 }
 
 impl Default for Stt {
@@ -37,6 +39,7 @@ impl Default for Stt {
             unload_minutes: 10,
             send_without_preview: false,
             compact: true,
+            wake: false,
         }
     }
 }
